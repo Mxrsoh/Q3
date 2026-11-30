@@ -1,0 +1,14 @@
+{
+  "name": "q3",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "demo-data": "cargo run -p q3-core --example export_demo -- ui/src/lib/demo/demo-data.json"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

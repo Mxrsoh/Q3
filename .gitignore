@@ -1,0 +1,9 @@
+node_modules/
+target/
+ui/dist/
+src-tauri/gen/
+.env
+.env.local
+ui/.env
+ui/.env.local
+*.key

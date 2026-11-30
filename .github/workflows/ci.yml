@@ -1,0 +1,29 @@
+# Vérifie chaque modification : tests du cœur, compilation de l'interface et de l'appli
+# sous Windows (la lecture de la mémoire partagée d'AC n'existe que sous Windows).
+name: Vérifications
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: swatinem/rust-cache@v2
+      - name: Interface
+        run: |
+          npm --prefix ui ci
+          npm --prefix ui run build
+      - name: Tests (cœur et appli)
+        run: cargo test --workspace
+      - name: Analyse
+        run: cargo clippy --workspace -- -D warnings
