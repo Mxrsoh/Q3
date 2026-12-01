@@ -12,7 +12,10 @@
   let picked = $state([]);
 
   const all = $derived(sessions(laps).filter((s) => !driver || s.driver_id === driver));
-  const shown = $derived(all.filter((s) => s.counted.length));
+  // Tours lancés non retenus : affichés en grisé avec la raison du rejet.
+  const rejected = (s) => s.laps.filter((l) => l.kind === 'flying' && l.source !== 'simulation' && !s.counted.includes(l));
+  const reason = (l) => l.invalid_reason || (l.conform_reasons?.length ? l.conform_reasons.join(' ; ') : 'Non retenu');
+  const shown = $derived(all.filter((s) => s.counted.length || rejected(s).length));
   // Référence des écarts : meilleur tour de l'événement.
   const best = $derived(Math.min(...all.flatMap((s) => s.counted.map((l) => l.lap_time_ms))));
   const nSect = $derived(Math.max(0, ...shown.flatMap((s) => s.counted.slice(0, KEEP).map((l) => l.sectors_ms?.length || 0))));
@@ -82,11 +85,23 @@
             <td class="muted">{time(l.recorded_at)}</td>
           </tr>
         {/each}
+        {#each rejected(s) as l (l.id)}
+          <tr class="rej">
+            <td></td>
+            <td class="r faint">—</td>
+            {#if multiCar}<td class="muted">{carName(l.car)}</td>{/if}
+            <td class="r muted">{l.lap_number}</td>
+            <td class="r">{lapTime(l.lap_time_ms)}</td>
+            <td class="muted" colspan={2 + nSect}>{reason(l)}</td>
+            <td></td>
+            <td class="muted">{time(l.recorded_at)}</td>
+          </tr>
+        {/each}
       </tbody>
     {/each}
   </table>
   <p class="faint small foot">
-    Seuls les tours retenus sont affichés : lancés, sans coupe et conformes aux conditions de l'événement. Écart : par rapport au meilleur tour de l'événement.
+    Les tours grisés ne sont pas retenus, la raison est indiquée. Sont retenus les tours lancés, sans coupe et conformes aux conditions de l'événement. Écart : par rapport au meilleur tour de l'événement.
     * setup déduit (dernier fichier enregistré).
   </p>
 {:else}
@@ -100,5 +115,6 @@
   td.best { color: var(--accent); }
   tr.sess td { padding-top: 16px; font-size: 13px; border-bottom: 1px solid var(--line); background: transparent; }
   tbody:first-of-type tr.sess td { padding-top: 8px; }
+  tr.rej td { opacity: 0.55; font-size: 12.5px; }
   .foot { margin-top: 10px; white-space: normal; }
 </style>

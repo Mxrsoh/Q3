@@ -128,9 +128,6 @@ export function conformity(lap, ev) {
   if (c.abs === 'off' && lc.abs_on) reasons.push('ABS actif');
   if (c.tc === 'off' && lc.tc_on) reasons.push('Antipatinage actif');
   if (c.penalties && lc.penalties === false) reasons.push('Pénalités désactivées');
-  if (c.ambient != null && lc.air_temp && !near(lc.air_temp, c.ambient, 2)) reasons.push(`Air ${Math.round(lc.air_temp)} °C au lieu de ${c.ambient} °C`);
-  if (c.road != null && lc.road_temp && !near(lc.road_temp, c.road, 3)) reasons.push(`Piste ${Math.round(lc.road_temp)} °C au lieu de ${c.road} °C`);
-  if (c.grip?.start != null && lc.grip && lc.grip < c.grip.start / 100 - 0.02) reasons.push(`Adhérence ${Math.round(lc.grip * 100)} % (départ prévu ${c.grip.start} %)`);
   return { ok: reasons.length === 0, checked: true, reasons };
 }
 
