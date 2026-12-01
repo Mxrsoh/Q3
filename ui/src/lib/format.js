@@ -55,6 +55,14 @@ export function dateTime(iso) {
   return dtf.format(new Date(iso));
 }
 
+const dmf = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
+
+/** « 22 nov. » */
+export function dayMonth(iso) {
+  if (!iso) return '—';
+  return dmf.format(new Date(iso));
+}
+
 export function dateOnly(iso) {
   if (!iso) return '—';
   return df.format(new Date(iso));
@@ -74,6 +82,12 @@ export function remaining(ms) {
 
 export function kindLabel(k) {
   return { flying: 'Lancé', out: 'Sortie stands', in: 'Rentrée stands', incomplete: 'Incomplet' }[k] || k;
+}
+
+/** « Marceau Williams » → « MW », « Lucas » → « LU » */
+export function initials(name) {
+  const w = String(name || '?').trim().split(/[\s_-]+/).filter(Boolean);
+  return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase();
 }
 
 /** Longueur annoncée par un circuit (« 4085 », « 4085m », « 4.1 km ») → « 4,09 km ». */

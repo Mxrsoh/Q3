@@ -196,18 +196,18 @@
   .frame { fill: none; stroke: var(--line); stroke-width: 1; }
   .grid { stroke: var(--grid); stroke-width: 1; }
   .zero { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 3 3; }
-  .la { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
-  .lb { fill: none; stroke: var(--series-b); stroke-width: 1.5; stroke-linejoin: round; }
-  .plabel { font-size: 12px; font-weight: 500; fill: var(--text-2); }
-  .punit { font-size: 11px; font-weight: 400; fill: var(--text-3); }
-  .pread { font-size: 12px; }
-  .va { fill: var(--accent); font-weight: 500; }
-  .vb { fill: var(--text); font-weight: 500; }
-  .ytick, .xtick { font-size: 11px; fill: var(--text-3); }
-  .xtick.cur { fill: var(--text); font-weight: 500; }
+  .la { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; }
+  .lb { fill: none; stroke: var(--series-b); stroke-width: 1.4; stroke-linejoin: round; }
+  .plabel { font-family: var(--display); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; fill: var(--text-2); }
+  .punit { font-family: var(--font); font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; fill: var(--text-3); }
+  .pread { font-family: var(--mono); font-size: 11.5px; }
+  .va { fill: var(--accent-text); font-weight: 600; }
+  .vb { fill: var(--text); font-weight: 600; }
+  .ytick, .xtick { font-family: var(--mono); font-size: 10.5px; fill: var(--text-3); }
+  .xtick.cur { fill: var(--text); font-weight: 600; }
   .hidden { visibility: hidden; }
   .cursor { stroke: var(--text-2); stroke-width: 1; }
   .brush { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 1; }
   .hit { fill: transparent; cursor: crosshair; }
-  text { font-family: var(--font); font-variant-numeric: tabular-nums; }
+  text { font-variant-numeric: tabular-nums; }
 </style>

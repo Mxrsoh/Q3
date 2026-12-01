@@ -2,10 +2,11 @@
   import { app, backend, driverName, isMe } from '../lib/state.svelte.js';
   import { counts } from '../lib/ranking.js';
   import { lapsOfEvent, eventStatus } from '../lib/events.js';
-  import { lapTime, gap, combo, comboKey, dateTime } from '../lib/format.js';
+  import { lapTime, gap, comboKey, dateTime } from '../lib/format.js';
   import { deltaSeries, miniSectors, brakingZones, lapLength } from '../lib/telemetry.js';
   import TraceChart from '../components/TraceChart.svelte';
   import TrackMap from '../components/TrackMap.svelte';
+  import PageHead from '../components/PageHead.svelte';
 
   // Événements ayant des tours avec télémétrie ; tours triés du plus rapide au plus lent.
   const evs = $derived(
@@ -94,126 +95,117 @@
   }
 </script>
 
-<div class="row bar">
+<PageHead title="Télémétrie">
+  {#if range}<button class="sm" onclick={() => (range = null)}>Tour complet</button>{/if}
+</PageHead>
+
+<div class="bar">
   {#if evs.length}
     <select class="evsel" value={evId ?? ''} onchange={(e) => setEvent(e.currentTarget.value)} aria-label="Événement">
       {#each evs as x}<option value={x.e.id}>{x.e.name}</option>{/each}
     </select>
   {/if}
-  <span class="swatch a"></span>
-  <select value={app.compare.a ?? ''} onchange={(e) => setA(e.currentTarget.value)}>
-    {#each withTel as l (l.id)}<option value={l.id}>{lapOption(l)}</option>{/each}
-  </select>
-  <button class="ghost" onclick={swap} disabled={!lapB} title="Inverser A et B">⇄</button>
-  <span class="swatch b"></span>
-  <select value={app.compare.b ?? ''} onchange={(e) => (app.compare = { ...app.compare, b: e.currentTarget.value || null })}>
-    <option value="">Aucun (tour seul)</option>
-    {#each candidatesB as l (l.id)}<option value={l.id}>{lapOption(l)}</option>{/each}
-  </select>
-  <div class="grow"></div>
-  {#if range}<button onclick={() => (range = null)}>Tour complet</button>{/if}
+  <span class="pick"><span class="swatch a"></span>
+    <select value={app.compare.a ?? ''} onchange={(e) => setA(e.currentTarget.value)} aria-label="Tour A">
+      {#each withTel as l (l.id)}<option value={l.id}>{lapOption(l)}</option>{/each}
+    </select>
+  </span>
+  <button class="icon" onclick={swap} disabled={!lapB} title="Inverser A et B">⇄</button>
+  <span class="pick"><span class="swatch b"></span>
+    <select value={app.compare.b ?? ''} onchange={(e) => (app.compare = { ...app.compare, b: e.currentTarget.value || null })} aria-label="Tour B">
+      <option value="">Aucun (tour seul)</option>
+      {#each candidatesB as l (l.id)}<option value={l.id}>{lapOption(l)}</option>{/each}
+    </select>
+  </span>
 </div>
 
 {#if !evs.length && !loose.length}
-  <section class="card"><p class="empty">Aucun tour avec télémétrie pour l'instant. Roulez un tour lancé complet : il apparaîtra ici.</p></section>
+  <section class="card"><p class="empty">Aucun tour avec télémétrie.</p></section>
 {:else if err}
   <div class="alert">{err}</div>
 {:else if lapA && telA}
   <div class="tiles">
     <div class="tile accent">
-      <div class="k">Tour A · {labelA}</div>
+      <div class="k">A · {labelA}</div>
       <div class="v">{lapTime(lapA.lap_time_ms)}</div>
-      <div class="s">{combo(lapA.car, lapA.track, lapA.layout)}</div>
     </div>
     <div class="tile">
-      <div class="k">Tour B · {lapB ? labelB : '—'}</div>
+      <div class="k">B · {lapB ? labelB : '—'}</div>
       <div class="v">{lapB ? lapTime(lapB.lap_time_ms) : '—'}</div>
-      <div class="s">{lapB ? dateTime(lapB.recorded_at) : 'Choisissez un tour à comparer'}</div>
     </div>
     <div class="tile">
       <div class="k">Écart A − B</div>
-      <div class="v">{lapB ? gap(lapA.lap_time_ms - lapB.lap_time_ms) : '—'}<span class="unit">s</span></div>
-      <div class="s">{lapB ? (lapA.lap_time_ms <= lapB.lap_time_ms ? `${labelA} devant` : `${labelB} devant`) : ''}</div>
+      <div class="v" class:gain={lapB && lapA.lap_time_ms < lapB.lap_time_ms}>{lapB ? gap(lapA.lap_time_ms - lapB.lap_time_ms) : '—'}<span class="unit">s</span></div>
     </div>
     <div class="tile">
-      <div class="k">Mini-secteurs gagnés par A</div>
+      <div class="k">Mini-secteurs A</div>
       <div class="v">{lapB ? wonA : '—'}<span class="unit">/ {minis.length || 25}</span></div>
-      <div class="s">V max {[telA, telB].filter(Boolean).map((t) => vmax(t).toFixed(0)).join(' / ')} km/h</div>
     </div>
   </div>
 
   <div class="grid2">
-    <section class="card traces">
+    <section class="card">
       <header>
         <h2>Traces</h2>
-        <span class="faint small">Glisser pour zoomer · double-clic pour revenir au tour complet</span>
+        <div class="legend">
+          <span><span class="swatch a"></span>{labelA}</span>
+          {#if lapB}<span><span class="swatch b"></span>{labelB}</span>{/if}
+          <span class="num">V max {[telA, telB].filter(Boolean).map((t) => vmax(t).toFixed(0)).join(' / ')}<span class="unit">km/h</span></span>
+        </div>
       </header>
-      <TraceChart a={telA} b={telB} {delta} bind:cursor bind:range {labelA} {labelB} />
-      <div class="legend">
-        <span><span class="swatch a"></span>{labelA}</span>
-        {#if lapB}<span><span class="swatch b"></span>{labelB}</span>{/if}
-        {#if lapB}<span class="faint">Écart &gt; 0 : A en retard sur B à cette distance</span>{/if}
+      <div class="in" title="Glisser pour zoomer · double-clic : tour complet">
+        <TraceChart a={telA} b={telB} {delta} bind:cursor bind:range {labelA} {labelB} />
       </div>
     </section>
 
     <div class="side">
       <section class="card">
-        <header>
-          <h2>Plan</h2>
-          {#if lapB}<span class="faint small">Couleur : plus rapide sur le mini-secteur</span>{/if}
-        </header>
-        <TrackMap a={telA} sectors={lapB ? minis : []} bind:cursor onpick={(p) => zoomTo(p.d0, p.d1)} {labelA} {labelB} />
-        {#if lapB}
-          <div class="legend">
-            <span><span class="swatch a"></span>{labelA}</span>
-            <span><span class="swatch b"></span>{labelB}</span>
-          </div>
-        {/if}
+        <header><h2>Plan</h2></header>
+        <div class="in"><TrackMap a={telA} sectors={lapB ? minis : []} bind:cursor onpick={(p) => zoomTo(p.d0, p.d1)} {labelA} {labelB} /></div>
       </section>
 
       {#if lapB && zones.length}
         <section class="card">
-          <header><h2>Freinages</h2><span class="faint small">Cliquer pour zoomer</span></header>
+          <header><h2>Freinages</h2></header>
           <table class="zones">
             <thead>
-              <tr><th>N°</th><th class="r">Point A</th><th class="r">Écart pt.</th><th class="r">V min A / B</th><th class="r">Bilan A</th></tr>
+              <tr><th>N°</th><th class="r" title="Point de freinage de A">Point A</th><th class="r" title="> 0 : A freine plus tard que B">Écart</th><th class="r">V min A/B</th><th class="r" title="Temps de A − temps de B, du freinage à la remise des gaz">Bilan</th></tr>
             </thead>
             <tbody>
               {#each zones as z}
-                <tr class="click" onclick={() => zoomTo(z.from, z.to)}>
-                  <td>{z.n}</td>
+                <tr class="click" onclick={() => zoomTo(z.from, z.to)} title="Zoomer sur ce freinage">
+                  <td class="num">{z.n}</td>
                   <td class="r">{Math.round(z.brakeA)}<span class="unit">m</span></td>
                   <td class="r">
                     {#if z.brakeB != null}{z.brakeA - z.brakeB > 0 ? '+' : z.brakeA - z.brakeB < 0 ? '−' : ''}{Math.abs(Math.round(z.brakeA - z.brakeB))}<span class="unit">m</span>{:else}—{/if}
                   </td>
-                  <td class="r">{z.vminA.toFixed(0)} / {z.vminB.toFixed(0)}<span class="unit">km/h</span></td>
-                  <td class="r" class:gain={z.diff < -5}>{gap(z.diff)}<span class="unit">s</span></td>
+                  <td class="r">{z.vminA.toFixed(0)}/{z.vminB.toFixed(0)}</td>
+                  <td class="r" class:gain={z.diff < -5}>{gap(z.diff)}</td>
                 </tr>
               {/each}
             </tbody>
           </table>
-          <p class="faint small foot">Écart pt. &gt; 0 : A freine plus tard que B. Bilan : temps de A − temps de B, du freinage à la remise des gaz.</p>
         </section>
       {/if}
     </div>
   </div>
 {:else if loading}
-  <p class="faint">Chargement de la télémétrie…</p>
+  <p class="faint">Chargement…</p>
 {/if}
 
 <style>
-  .bar { flex-wrap: wrap; }
   .bar select { min-width: 300px; }
-  .bar .evsel { min-width: 200px; }
-  .small { font-size: 12px; }
-  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+  .bar .evsel { min-width: 220px; }
+  .pick { display: inline-flex; align-items: center; }
+  .pick .swatch { width: 4px; height: 34px; margin-right: 0; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
   .side { display: flex; flex-direction: column; gap: 16px; }
-  .legend { display: flex; gap: 18px; font-size: 12px; color: var(--text-2); margin-top: 10px; flex-wrap: wrap; }
-  .zones td, .zones th { padding: 5px 6px; }
-  .zones .click { cursor: pointer; }
-  .zones .click:hover td { background: var(--panel-2); }
-  td.gain { color: var(--accent); }
-  .foot { margin-top: 8px; line-height: 1.35; white-space: normal; }
+  .legend { display: flex; gap: 18px; font-size: 12px; color: var(--text-2); flex-wrap: wrap; align-items: center; }
+  .legend .num { color: var(--text-3); }
+  .zones td, .zones th { padding: 8px 10px; }
+  .zones td:first-child, .zones th:first-child { padding-left: 18px; }
+  .zones td:last-child, .zones th:last-child { padding-right: 18px; }
+  .tile .v.gain { color: var(--accent-text); }
   @media (max-width: 1250px) {
     .grid2 { grid-template-columns: minmax(0, 1fr); }
   }

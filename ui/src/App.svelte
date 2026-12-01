@@ -1,8 +1,11 @@
 <script>
   import { onMount } from 'svelte';
-  import { app, backend, init } from './lib/state.svelte.js';
+  import { app, init, driverName } from './lib/state.svelte.js';
+  import { eventStatus } from './lib/events.js';
+  import { initials } from './lib/format.js';
   import Login from './pages/Login.svelte';
   import Status from './components/Status.svelte';
+  import Icon from './components/Icon.svelte';
   import Accueil from './pages/Accueil.svelte';
   import Evenements from './pages/Evenements.svelte';
   import Telemetrie from './pages/Telemetrie.svelte';
@@ -19,20 +22,32 @@
     { id: 'reglages', label: 'Réglages', c: Reglages },
   ];
   const current = $derived(pages.find((p) => p.id === app.page) ?? pages[0]);
+  const live = $derived(app.events.filter((e) => eventStatus(e, app.now) === 'en_cours').length);
+  const me = $derived(app.user ? driverName(app.user.id) : '');
+
+  // Chaque écran s'ouvre en haut de page.
+  let mainEl = $state(null);
+  $effect(() => {
+    app.page;
+    app.eventId;
+    app.editing;
+    if (mainEl) mainEl.scrollTop = 0;
+  });
 
   onMount(init);
 </script>
 
 {#if !app.ready}
-  <div class="splash faint">Chargement…</div>
+  <div class="splash"><span class="logo">Q<span class="hl">3</span></span></div>
 {:else if !app.user}
   <Login />
 {:else}
   <div class="shell">
     <nav>
       <div class="brand">
-        <span class="mark">Q3</span>
-        <span class="faint">Duels chrono</span>
+        <span class="slash"></span>
+        <span class="logo">Q<span class="hl">3</span></span>
+        <span class="tagline">Duels chrono</span>
       </div>
       <button
         class="cta side-cta"
@@ -41,30 +56,36 @@
           app.eventId = null;
           app.editing = {};
         }}><span class="plus">+</span>Nouvel événement</button>
-      {#each pages as p}
-        <button
-          class="nav"
-          class:on={p.id === app.page}
-          onclick={() => {
-            if (p.id === 'evenements' && app.page === 'evenements') {
-              app.eventId = null;
-              app.editing = null;
-            }
-            app.page = p.id;
-          }}>{p.label}</button>
-      {/each}
+      <div class="links">
+        {#each pages as p}
+          <button
+            class="nav"
+            class:on={p.id === app.page}
+            onclick={() => {
+              if (p.id === 'evenements' && app.page === 'evenements') {
+                app.eventId = null;
+                app.editing = null;
+              }
+              app.page = p.id;
+            }}>
+            <Icon name={p.id} />
+            <span class="grow">{p.label}</span>
+            {#if p.id === 'evenements' && live}<span class="count">{live}</span>{/if}
+          </button>
+        {/each}
+      </div>
       <div class="grow"></div>
-      {#if backend.mode === 'demo'}
-        <p class="demo faint">Mode démonstration : données simulées, rien n'est envoyé.</p>
-      {/if}
+      <button class="me" onclick={() => (app.page = 'reglages')} title="Réglages du compte">
+        <span class="av a">{initials(me)}</span>
+        <span class="who">{me}</span>
+      </button>
     </nav>
-    <main>
-      <header class="top">
-        <h1>{app.page === 'evenements' && (app.eventId || app.editing) ? 'Événement' : current.label}</h1>
-        <Status />
-      </header>
+    <main bind:this={mainEl}>
       {#if app.toast}
-        <div class="toast {app.toast.kind}">{app.toast.text}<button class="ghost" onclick={() => (app.toast = null)}>Fermer</button></div>
+        <div class="toast alert {app.toast.kind === 'ok' ? 'ok' : ''}">
+          <span class="grow">{app.toast.text}</span>
+          <button class="ghost sm" onclick={() => (app.toast = null)}>Fermer</button>
+        </div>
       {/if}
       {#if app.error}
         <div class="alert">{app.error}</div>
@@ -73,51 +94,80 @@
         <current.c />
       </div>
     </main>
+    <Status />
   </div>
 {/if}
 
 <style>
   .splash { height: 100%; display: grid; place-items: center; }
-  .shell { display: grid; grid-template-columns: 216px 1fr; height: 100%; }
+  .splash .logo { font-size: 64px; opacity: 0.5; }
+  .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
   nav {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: 22px 14px;
+    padding: 24px 0 18px;
     border-right: 1px solid var(--line);
     background: var(--panel);
+    min-height: 0;
   }
-  .brand { display: flex; align-items: baseline; gap: 8px; padding: 0 8px 18px; }
-  .mark { font-weight: 600; font-size: 18px; border-bottom: 2px solid var(--accent); line-height: 1.1; }
-  .brand .faint { font-size: 12px; }
-  .side-cta { margin: 0 0 16px; width: 100%; text-align: center; }
+  .brand { display: flex; align-items: center; gap: 8px; padding: 0 20px 22px; }
+  .slash { width: 7px; height: 24px; background: var(--accent); transform: skewX(-16deg); margin-right: 2px; }
+  .logo { font-family: var(--display); font-weight: 800; font-style: italic; font-size: 28px; line-height: 1; letter-spacing: -0.01em; }
+  .logo .hl { color: var(--accent); }
+  .tagline { font-family: var(--display); font-weight: 600; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-3); margin-left: 6px; margin-top: 4px; }
+  .side-cta { margin: 0 14px 22px; }
+  .links { display: flex; flex-direction: column; gap: 2px; }
   .nav {
-    text-align: left;
-    border: 1px solid transparent;
-    padding: 7px 10px;
+    justify-content: flex-start;
+    gap: 14px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    padding: 0 20px;
+    min-height: 40px;
     color: var(--text-2);
-    font-weight: 400;
-    font-size: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    box-shadow: inset 3px 0 0 transparent;
   }
-  .nav:hover { color: var(--text); border-color: transparent; background: var(--panel-2); }
-  .nav.on { color: var(--text); background: var(--accent-tint); border-color: transparent; font-weight: 500; box-shadow: inset 2px 0 0 var(--accent); border-radius: 0 var(--radius) var(--radius) 0; }
-  .demo { font-size: 12px; padding: 8px; line-height: 1.35; white-space: normal; }
-  main { overflow: auto; padding: 26px 36px 48px; min-width: 0; }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; min-height: 32px; }
-  .page { display: flex; flex-direction: column; gap: 18px; max-width: 1480px; }
-  .alert { margin-bottom: 16px; }
-  .toast {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  .nav:hover:not(:disabled) { color: var(--text); background: var(--panel-2); border-color: transparent; }
+  .nav.on { color: var(--text); background: linear-gradient(to right, var(--accent-soft), transparent 85%); box-shadow: inset 3px 0 0 var(--accent); }
+  .nav.on :global(svg) { color: var(--accent); }
+  .nav .grow { text-align: left; }
+  .count { min-width: 20px; height: 20px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0; }
+  .me {
+    justify-content: flex-start;
     gap: 12px;
-    margin-bottom: 16px;
-    padding: 6px 6px 6px 12px;
-    border: 1px solid var(--line);
-    border-left: 2px solid var(--ok);
-    border-radius: var(--radius);
-    background: var(--panel);
-    font-size: 13px;
+    margin: 0 14px;
+    padding: 14px 6px 0;
+    border: none;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    min-height: 0;
+    text-transform: none;
+    letter-spacing: 0;
+    overflow: hidden;
   }
-  .toast.warn { border-left-color: var(--warn); }
+  .me:hover:not(:disabled) { background: transparent; }
+  .me:hover .who { color: var(--accent-text); }
+  .me .av { width: 32px; height: 32px; font-size: 13px; }
+  .me .who { font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
+  main {
+    overflow: auto;
+    padding: 28px 36px 40px;
+    min-width: 0;
+    background-color: var(--bg);
+    background-image: linear-gradient(var(--bg-grid) 1px, transparent 1px), linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+  .page { display: flex; flex-direction: column; gap: 20px; max-width: 1480px; }
+  .alert { margin-bottom: 16px; max-width: 1480px; }
+  .toast { padding: 4px 4px 4px 12px; }
+  @media (max-width: 1150px) {
+    .shell { grid-template-columns: 204px minmax(0, 1fr); }
+    main { padding: 24px 22px 36px; }
+    .side-cta { margin-left: 10px; margin-right: 10px; }
+  }
 </style>

@@ -6,6 +6,7 @@
   import EventForm from '../components/EventForm.svelte';
   import EventDetail from '../components/EventDetail.svelte';
   import QuickPlay from '../components/QuickPlay.svelte';
+  import PageHead from '../components/PageHead.svelte';
 
   let filter = $state('en_cours');
   let q = $state('');
@@ -35,15 +36,14 @@
 {:else if ev}
   <EventDetail {ev} />
 {:else}
-  <div class="row bar">
-    <div class="seg">
-      {#each [['en_cours', `En cours (${count('en_cours')})`], ['a_venir', `À venir (${count('a_venir')})`], ['terminee', `Terminés (${count('terminee')})`], ['tous', 'Tous']] as [id, label]}
-        <button class:active={filter === id} onclick={() => (filter = id)}>{label}</button>
-      {/each}
-    </div>
+  <PageHead title="Événements">
     <input class="search" placeholder="Rechercher" bind:value={q} />
-    <div class="grow"></div>
-    <button class="cta" onclick={() => (app.editing = {})}><span class="plus">+</span>Nouvel événement</button>
+  </PageHead>
+
+  <div class="tabs">
+    {#each [['en_cours', 'En cours', count('en_cours')], ['a_venir', 'À venir', count('a_venir')], ['terminee', 'Terminés', count('terminee')], ['tous', 'Tous', app.events.length]] as [id, label, n]}
+      <button class="tab" class:on={filter === id} onclick={() => (filter = id)}>{label} <span class="n">{n}</span></button>
+    {/each}
   </div>
 
   <section class="card">
@@ -52,11 +52,11 @@
         <thead>
           <tr>
             <th>Événement</th>
-            <th>Fenêtre</th>
+            <th>État</th>
             <th>En tête</th>
+            <th class="r">Meilleur</th>
             <th class="r">Écart</th>
             <th class="r">Moi</th>
-            <th>Contenu</th>
             <th></th>
           </tr>
         </thead>
@@ -64,24 +64,24 @@
           {#each rows as r (r.e.id)}
             <tr class="click" onclick={() => openEvent(r.e.id)}>
               <td>
-                <div class="strong">{r.e.name}</div>
-                <div class="faint small">{r.e.track.name} · {r.e.cars.map((c) => c.name).join(', ')}</div>
-              </td>
-              <td>
-                <span class="badge {r.status === 'en_cours' ? 'live' : ''}">{STATUS_LABEL[r.status]}</span>
-                <div class="faint small mt2">
-                  {#if r.status === 'en_cours'}clôture dans {remaining(Date.parse(r.e.ends_at) - app.now)}{:else if r.status === 'a_venir'}ouvre le {dateTime(r.e.starts_at)}{:else}clos le {dateTime(r.e.ends_at)}{/if}
+                <div class="row nm" title={r.e.track.name}>
+                  <span class="ename">{r.e.name}</span>
+                  {#if r.cs?.missing.length}<span class="badge warn" title="Contenu manquant sur ce PC">{r.cs.missing.length} manquant{r.cs.missing.length > 1 ? 's' : ''}</span>{/if}
                 </div>
               </td>
-              <td>{#if r.lead}<span class="swatch {isMe(r.lead.driver_id) ? 'a' : 'b'}"></span>{driverName(r.lead.driver_id)} <span class="muted">{lapTime(r.lead.best_ms)}</span>{:else}<span class="faint">—</span>{/if}</td>
-              <td class="r muted">{r.second?.best_ms ? gap(r.second.best_ms - r.lead.best_ms) : ''}</td>
-              <td class="r">{r.me?.position ? `P${r.me.position}` : '—'}</td>
               <td>
-                {#if !r.cs}<span class="faint small">—</span>
-                {:else if r.cs.missing.length}<span class="badge warn">{r.cs.missing.length} manquant{r.cs.missing.length > 1 ? 's' : ''}</span>
-                {:else}<span class="badge ok">Installé</span>{/if}
+                <div class="row">
+                  <span class="badge {r.status === 'en_cours' ? 'live' : ''}">{STATUS_LABEL[r.status]}</span>
+                  <span class="num faint small">
+                    {#if r.status === 'en_cours'}{remaining(Date.parse(r.e.ends_at) - app.now)}{:else if r.status === 'a_venir'}{dateTime(r.e.starts_at)}{:else}{dateTime(r.e.ends_at)}{/if}
+                  </span>
+                </div>
               </td>
-              <td class="r">
+              <td>{#if r.lead}<span class="swatch {isMe(r.lead.driver_id) ? 'a' : 'b'}"></span><span class="who sm">{driverName(r.lead.driver_id)}</span>{:else}<span class="faint">—</span>{/if}</td>
+              <td class="r">{r.lead ? lapTime(r.lead.best_ms) : ''}</td>
+              <td class="r muted">{r.second?.best_ms ? gap(r.second.best_ms - r.lead.best_ms) : ''}</td>
+              <td class="r" class:accent={r.me?.position === 1}>{r.me?.position ? `P${r.me.position}` : '—'}</td>
+              <td class="acts-c">
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <div class="acts" onclick={(e) => e.stopPropagation()}>
@@ -93,19 +93,17 @@
         </tbody>
       </table>
     {:else}
-      <p class="empty">Aucun événement dans cette catégorie.</p>
+      <p class="empty">Aucun événement.</p>
     {/if}
   </section>
 {/if}
 
 <style>
-  .bar { flex-wrap: wrap; }
   .search { width: 240px; }
-  .strong { font-weight: 500; }
-  .small { font-size: 12px; }
-  .mt2 { margin-top: 3px; }
-  .click { cursor: pointer; }
-  .click:hover td { background: var(--panel-2); }
+  .tabs { margin-bottom: -8px; }
   td { vertical-align: middle; }
+  .nm { flex-wrap: wrap; white-space: normal; row-gap: 4px; }
+  .who.sm { font-size: 14px; }
+  .acts-c { width: 1%; }
   .acts { display: flex; justify-content: flex-end; }
 </style>

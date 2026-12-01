@@ -41,27 +41,27 @@
       </select>
     {/if}
     {#if skins.length > 1}
-      <select bind:value={skin} aria-label="Livrée">
+      <select class="skin" bind:value={skin} aria-label="Livrée">
         {#each skins as s}<option value={s}>{s.replace(/_/g, ' ')}</option>{/each}
       </select>
     {/if}
   {/if}
-  <button class="primary" onclick={go} disabled={busy || blocked} {title}>
+  <button class={compact ? 'primary sm' : 'cta'} onclick={go} disabled={busy || blocked} {title}>
     <span class="play" aria-hidden="true"></span>{busy ? 'Lancement…' : 'Quick Play'}
   </button>
 </div>
 
 <style>
   .qp { display: flex; gap: 8px; align-items: center; }
-  .qp select { max-width: 220px; }
+  .qp select { max-width: 220px; min-height: 40px; }
+  .qp .skin { font-family: var(--mono); font-size: 12px; }
   .play {
     display: inline-block;
     width: 0;
     height: 0;
-    border-left: 7px solid currentColor;
-    border-top: 4.5px solid transparent;
-    border-bottom: 4.5px solid transparent;
-    margin-right: 7px;
-    vertical-align: 0;
+    border-left: 8px solid currentColor;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
   }
+  .compact .play { border-left-width: 7px; border-top-width: 4.5px; border-bottom-width: 4.5px; }
 </style>

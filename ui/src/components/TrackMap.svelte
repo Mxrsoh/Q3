@@ -82,7 +82,7 @@
     {/each}
     {#if sf}
       <line class="sf" x1={sf.x1} y1={sf.y1} x2={sf.x2} y2={sf.y2} />
-      <text class="lbl" x={sf.lx} y={sf.ly}>Départ</text>
+      <text class="lbl" x={sf.lx} y={sf.ly}>DÉPART</text>
     {/if}
     {#if dot}<circle class="dot" cx={dot.x} cy={dot.y} r="4.5" />{/if}
     {#if scale}
@@ -98,12 +98,12 @@
 
 <style>
   svg { width: 100%; height: auto; display: block; }
-  .base { fill: none; stroke: var(--line); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+  .base { fill: none; stroke: var(--panel-3); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
   .seg { fill: none; stroke: var(--series-b); stroke-width: 3; stroke-linecap: butt; cursor: pointer; }
   .seg.wa { stroke: var(--accent); }
   .seg:hover { stroke-width: 5; }
   .sf { stroke: var(--text); stroke-width: 2; }
-  .dot { fill: var(--panel); stroke: var(--text); stroke-width: 2; }
+  .dot { fill: var(--text); stroke: var(--panel); stroke-width: 2; }
   .sc { stroke: var(--text-3); stroke-width: 1; }
-  .lbl { font-size: 11px; fill: var(--text-3); font-family: var(--font); }
+  .lbl { font-size: 10.5px; fill: var(--text-3); font-family: var(--mono); }
 </style>

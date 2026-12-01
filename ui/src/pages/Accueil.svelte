@@ -1,9 +1,10 @@
 <script>
   import { app, driverName, isMe, openEvent } from '../lib/state.svelte.js';
   import { standings, improvements } from '../lib/ranking.js';
-  import { lapsOfEvent, eventStatus, contentStatus, conditionsSummary } from '../lib/events.js';
+  import { lapsOfEvent, eventStatus, contentStatus } from '../lib/events.js';
   import { lapTime, gap, dateTime, remaining } from '../lib/format.js';
   import QuickPlay from '../components/QuickPlay.svelte';
+  import PageHead from '../components/PageHead.svelte';
 
   const enriched = $derived(
     app.events.map((e) => {
@@ -30,45 +31,37 @@
   );
 </script>
 
-<section>
-  <div class="row sh">
-    <h2>En cours</h2>
-    <div class="grow"></div>
-    <button class="ghost" onclick={() => ((app.page = 'evenements'), (app.eventId = null))}>Tous les événements</button>
-    <button class="cta" onclick={() => ((app.page = 'evenements'), (app.eventId = null), (app.editing = {}))}><span class="plus">+</span>Nouvel événement</button>
-  </div>
+<PageHead title="Accueil" />
+
+<section class="running">
+  <h2 class="sec">En cours <span class="n">{live.length}</span></h2>
   {#if live.length}
     <div class="cards">
       {#each live as x (x.e.id)}
         <article class="card ev">
           <button class="open" onclick={() => openEvent(x.e.id)}>
             <div class="row">
-              <h3 class="name">{x.e.name}</h3>
-              <span class="grow"></span>
-              <span class="faint small">clôture dans {remaining(Date.parse(x.e.ends_at) - app.now)}</span>
+              <span class="ename grow">{x.e.name}</span>
+              <span class="badge live"><span class="num">{remaining(Date.parse(x.e.ends_at) - app.now)}</span></span>
             </div>
-            <p class="faint small">{x.e.track.name} · {x.e.cars.map((c) => c.name).join(', ')}</p>
+            <p class="sub">{x.e.track.name} · {x.e.cars.map((c) => c.name).join(', ')}</p>
             <div class="stand">
               <div>
-                <div class="k">En tête</div>
-                <div class="val">{x.lead ? lapTime(x.lead.best_ms) : '—'}</div>
-                <div class="faint small">{x.lead ? driverName(x.lead.driver_id) : 'Aucun tour'}</div>
+                <div class="lbl">En tête</div>
+                <div class="val num accent">{x.lead ? lapTime(x.lead.best_ms) : '—'}</div>
               </div>
               <div>
-                <div class="k">Écart</div>
-                <div class="val">{#if x.second?.best_ms}{gap(x.second.best_ms - x.lead.best_ms)}<span class="unit">s</span>{:else}—{/if}</div>
-                <div class="faint small">{x.second ? `${driverName(x.second.driver_id)} en P2` : ''}</div>
+                <div class="lbl">Écart</div>
+                <div class="val num">{#if x.second?.best_ms}{gap(x.second.best_ms - x.lead.best_ms)}<span class="unit">s</span>{:else}—{/if}</div>
               </div>
               <div>
-                <div class="k">Moi</div>
-                <div class="val">{x.me?.position ? `P${x.me.position}` : '—'}</div>
-                <div class="faint small">{x.me?.best_ms ? lapTime(x.me.best_ms) : 'Pas encore roulé'}</div>
+                <div class="lbl">Moi</div>
+                <div class="val num">{x.me?.position ? `P${x.me.position}` : '—'}</div>
               </div>
             </div>
-            <div class="chips">{#each conditionsSummary(x.e.conditions).slice(0, 4) as s}<span class="chip">{s}</span>{/each}</div>
           </button>
           <footer class="row">
-            {#if x.cs?.missing.length}<span class="badge warn">{x.cs.missing.length} contenu{x.cs.missing.length > 1 ? 's' : ''} manquant{x.cs.missing.length > 1 ? 's' : ''}</span>{/if}
+            {#if x.cs?.missing.length}<span class="badge warn">{x.cs.missing.length} manquant{x.cs.missing.length > 1 ? 's' : ''}</span>{/if}
             <span class="grow"></span>
             <QuickPlay ev={x.e} compact />
           </footer>
@@ -76,7 +69,7 @@
       {/each}
     </div>
   {:else}
-    <div class="card"><p class="empty">Aucun événement en cours. Créez-en un : circuit, voiture, conditions et fenêtre de temps.</p></div>
+    <div class="card"><p class="empty">Aucun événement en cours.</p></div>
   {/if}
 </section>
 
@@ -89,14 +82,13 @@
           <li>
             <button class="line" onclick={() => openEvent(it.event.id)}>
               <span class="swatch {isMe(it.lap.driver_id) ? 'a' : 'b'}"></span>
-              <span class="strong">{driverName(it.lap.driver_id)}</span>
-              <span class="muted">{it.first ? 'signe' : 'améliore en'}</span>
-              <span class="strong num">{lapTime(it.lap.lap_time_ms)}</span>
-              {#if it.gain}<span class="muted num">({gap(-it.gain)})</span>{/if}
-              <span class="muted">sur {it.event.name}</span>
-              {#if it.leader && !it.first}<span class="badge lead">Prend la tête</span>{/if}
+              <span class="who">{driverName(it.lap.driver_id)}</span>
+              <span class="muted ev-n">{it.event.name}</span>
               <span class="grow"></span>
-              <span class="faint">{dateTime(it.lap.recorded_at)}</span>
+              {#if it.leader && !it.first}<span class="badge lead">En tête</span>{/if}
+              {#if it.gain}<span class="num gain">{gap(-it.gain)}</span>{/if}
+              <span class="num t">{lapTime(it.lap.lap_time_ms)}</span>
+              <span class="num faint d">{dateTime(it.lap.recorded_at)}</span>
             </button>
           </li>
         {/each}
@@ -113,10 +105,9 @@
         {#each upcoming as x}
           <li>
             <button class="line" onclick={() => openEvent(x.e.id)}>
-              <span class="strong">{x.e.name}</span>
-              <span class="grow"></span>
-              {#if x.cs?.missing.length}<span class="badge warn">Contenu manquant</span>{/if}
-              <span class="faint">ouvre dans {remaining(Date.parse(x.e.starts_at) - app.now)}</span>
+              <span class="ename sm grow">{x.e.name}</span>
+              {#if x.cs?.missing.length}<span class="badge warn">Manquant</span>{/if}
+              <span class="num faint d">{remaining(Date.parse(x.e.starts_at) - app.now)}</span>
             </button>
           </li>
         {/each}
@@ -128,25 +119,47 @@
 </div>
 
 <style>
-  .sh { margin-bottom: 12px; }
-  .sh h2 { font-size: 17px; }
-  .small { font-size: 12px; }
-  .strong { font-weight: 500; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }
-  .ev { padding: 0; display: flex; flex-direction: column; }
-  .open { all: unset; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 10px; cursor: pointer; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .running { display: flex; flex-direction: column; gap: 12px; }
+  .sec { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--text-2); }
+  .sec .n { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--text-3); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .ev { display: flex; flex-direction: column; border-left: 3px solid var(--accent); }
+  .open {
+    all: unset;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px 18px 14px;
+    cursor: pointer;
+  }
   .open:hover { background: var(--panel-2); }
-  .name { font-size: 15px; font-weight: 600; color: var(--text); }
-  .stand { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; padding: 10px 0; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
-  .stand .k { font-size: 11px; color: var(--text-3); }
-  .stand .val { font-size: 17px; font-weight: 500; }
-  .chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
-  .chips .chip { font-size: 11px; }
-  .ev footer { padding: 8px 16px 12px; gap: 8px; }
+  .open:focus-visible { outline: 1px solid var(--accent); }
+  .sub { font-size: 13px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stand { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .stand .val { font-size: 20px; font-weight: 600; margin-top: 2px; }
+  .ev footer { padding: 10px 18px; gap: 8px; border-top: 1px solid var(--line-2); }
   .two { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; align-items: start; }
   .feed { list-style: none; margin: 0; padding: 0; }
   .feed li { border-bottom: 1px solid var(--line-2); }
   .feed li:last-child { border-bottom: none; }
-  .line { all: unset; display: flex; align-items: center; gap: 7px; width: 100%; padding: 8px 4px; font-size: 13px; cursor: pointer; box-sizing: border-box; }
+  .line {
+    all: unset;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 11px 18px;
+    font-size: 13px;
+    cursor: pointer;
+    box-sizing: border-box;
+  }
   .line:hover { background: var(--panel-2); }
+  .line .swatch { margin-right: -2px; }
+  .ev-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .ename.sm { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t { font-weight: 600; }
+  .d { font-size: 12px; min-width: 92px; text-align: right; }
+  @media (max-width: 1100px) {
+    .two { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

@@ -165,6 +165,23 @@ export function contentStatus(ev, content) {
   return { cars, track, missing, ready: track.installed && cars.some((c) => c.installed) };
 }
 
+/** Conditions en paires libellé / valeur, pour l'en-tête d'un événement. */
+export function conditionsChips(c) {
+  if (!c) return [];
+  const grip = GRIP_PRESETS.find((g) => g.id === c.grip?.preset)?.label ?? `${c.grip?.start ?? 100} %`;
+  const mult = (v) => (v === 0 ? null : `×${v}`);
+  return [
+    { k: 'Heure', v: `${c.time} · ${weatherLabel(c.weather)}` },
+    { k: 'Air', v: `${c.ambient} °C` },
+    { k: 'Piste', v: `${c.road} °C` },
+    { k: 'Grip', v: grip },
+    { k: 'Aides', v: `ABS ${ASSIST_LABEL[c.abs].toLowerCase()} · TC ${ASSIST_LABEL[c.tc].toLowerCase()}` },
+    { k: 'Usure', v: mult(c.tyre_wear) },
+    { k: 'Conso', v: mult(c.fuel_rate) },
+    { k: 'Dégâts', v: c.damage === 0 ? null : `${c.damage} %` },
+  ];
+}
+
 /** Résumé court des conditions, pour les cartes et en-têtes. */
 export function conditionsSummary(c) {
   if (!c) return [];

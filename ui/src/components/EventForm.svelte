@@ -4,6 +4,7 @@
   import { app, backend, openEvent, loadContent, toast } from '../lib/state.svelte.js';
   import { defaultConditions, CONDITION_PRESETS, GRIP_PRESETS, WEATHER_LABELS, weatherLabel } from '../lib/events.js';
   import Slider from './Slider.svelte';
+  import Title from './Title.svelte';
   import { trackLength } from '../lib/format.js';
 
   let { ev = null, championshipId = null } = $props();
@@ -25,7 +26,8 @@
     track: ev?.track ? { ...ev.track } : null,
     cars: ev?.cars ? ev.cars.map((c) => ({ ...c })) : [],
   });
-  let c = $state(structuredClone({ ...defaultConditions(), ...(ev?.conditions ?? {}) }));
+  // Les conditions d'un événement existant sont un proxy Svelte : on en prend un instantané.
+  let c = $state(structuredClone({ ...defaultConditions(), ...$state.snapshot(ev?.conditions ?? {}) }));
   let qTrack = $state('');
   let qCar = $state('');
   let carClass = $state('');
@@ -96,17 +98,24 @@
 </script>
 
 <form class="form" onsubmit={save}>
-  <div class="row top">
-    <button type="button" class="ghost" onclick={() => (app.editing = null)}>← Retour</button>
-    <h2 class="grow">{ev ? `Modifier « ${ev.name} »` : 'Nouvel événement'}</h2>
+  <div class="crumb">
+    <button type="button" class="back" onclick={() => (app.editing = null)} title="Retour">←</button>
+    <span class="tagx">{ev ? 'Modifier' : 'Nouveau'}</span>
+    <span class="path">Événements / {f.name || (ev ? ev.name : 'Nouvel événement')}</span>
+    <span class="rule"></span>
+  </div>
+
+  <div class="phead">
+    <Title text={f.name || (ev ? ev.name : 'Nouvel événement')} />
+    <span class="grow"></span>
     {#if err}<span class="err">{err}</span>{/if}
-    <button type="submit" class="cta" disabled={busy}>{ev ? 'Enregistrer' : 'Créer l’événement'}</button>
+    <button type="submit" class="cta" disabled={busy}>{ev ? 'Enregistrer' : 'Créer'}</button>
   </div>
 
   <section class="card">
     <header><h2>Général</h2></header>
-    <div class="grid4">
-      <div class="field span2"><label for="n">Nom</label><input id="n" bind:value={f.name} placeholder="Nom du circuit par défaut" /></div>
+    <div class="in grid4">
+      <div class="field span2"><label for="n">Nom</label><input id="n" bind:value={f.name} placeholder={f.track?.name ?? 'Nom du circuit'} /></div>
       <div class="field">
         <label for="ch">Championnat</label>
         <select id="ch" bind:value={f.championship_id}>
@@ -114,21 +123,21 @@
           {#each app.championships as ch}<option value={ch.id}>{ch.name}</option>{/each}
         </select>
       </div>
-      <div class="field"><label for="sm">Durée de session <span class="unit">min</span></label><input id="sm" type="number" min="5" max="600" bind:value={c.session_minutes} /></div>
+      <div class="field"><label for="sm">Session <span class="unit">min</span></label><input id="sm" type="number" min="5" max="600" bind:value={c.session_minutes} /></div>
       <div class="field"><label for="s">Ouverture</label><input id="s" type="datetime-local" bind:value={f.starts} required /></div>
       <div class="field">
-        <label for="e">Clôture</label><input id="e" type="datetime-local" bind:value={f.ends} required />
-        <span class="hint faint">{durationH > 0 ? `Fenêtre de ${Math.round(durationH)} h` : 'Clôture avant l’ouverture'}</span>
+        <label for="e">Clôture <span class="unit" class:bad={!(durationH > 0)}>{durationH > 0 ? `${Math.round(durationH)} h` : 'avant l’ouverture'}</span></label>
+        <input id="e" type="datetime-local" bind:value={f.ends} required />
       </div>
-      <div class="field span2"><label for="no">Notes</label><input id="no" bind:value={f.notes} placeholder="Facultatif" /></div>
+      <div class="field span2"><label for="no">Notes</label><input id="no" bind:value={f.notes} /></div>
     </div>
   </section>
 
   {#if !content}
     <div class="alert">
-      {app.contentError || 'Contenu du jeu non chargé.'}
-      <button type="button" class="ghost" onclick={() => loadContent(true)}>Réessayer</button>
-      <button type="button" class="ghost" onclick={() => (app.page = 'reglages')}>Réglages</button>
+      <span class="grow">{app.contentError || 'Contenu du jeu non chargé.'}</span>
+      <button type="button" class="sm" onclick={() => loadContent(true)}>Réessayer</button>
+      <button type="button" class="sm ghost" onclick={() => (app.page = 'reglages')}>Réglages</button>
     </div>
   {/if}
 
@@ -138,19 +147,19 @@
         <h2>Circuit</h2>
         {#if f.track}<span class="sel-name">{[f.track.name, f.track.layout].filter(Boolean).join(' · ')}</span>{/if}
       </header>
-      <input class="search" placeholder="Rechercher un circuit, une configuration, un auteur" bind:value={qTrack} />
+      <div class="in tools"><input class="search" placeholder="Rechercher" bind:value={qTrack} /></div>
       <div class="list">
         <table>
           <tbody>
             {#each tracks as t (t.id + '|' + t.layout)}
               <tr class="click" class:sel={isSel(t)} onclick={() => selectTrack(t)}>
-                <td><input type="radio" name="trk" checked={isSel(t)} tabindex="-1" /></td>
-                <td>{t.name}<div class="faint small">{t.id}{t.layout ? ` · ${t.layout}` : ''}</div></td>
+                <td class="ck"><input type="radio" name="trk" checked={isSel(t)} tabindex="-1" /></td>
+                <td>{t.name}<div class="num faint id">{t.id}{t.layout ? ` · ${t.layout}` : ''}</div></td>
                 <td class="r muted">{trackLength(t.length)}</td>
-                <td class="r">{#if t.official}<span class="tag">Officiel</span>{:else}<span class="tag mod">Mod</span>{/if}</td>
+                <td class="tg">{#if t.official}<span class="tag">Officiel</span>{:else}<span class="tag mod">Mod</span>{/if}</td>
               </tr>
             {:else}
-              <tr><td class="empty" colspan="4">Aucun circuit trouvé.</td></tr>
+              <tr><td class="empty" colspan="4">Aucun circuit.</td></tr>
             {/each}
           </tbody>
         </table>
@@ -160,11 +169,11 @@
     <section class="card pick">
       <header>
         <h2>Voitures</h2>
-        <span class="faint small">{f.cars.length} sélectionnée{f.cars.length > 1 ? 's' : ''} · chacun choisit la sienne au Quick Play</span>
+        <span class="num faint small">{f.cars.length} sél.</span>
       </header>
-      <div class="row">
-        <input class="search grow" placeholder="Rechercher une voiture, une marque, un auteur" bind:value={qCar} />
-        <select bind:value={carClass}>
+      <div class="in tools row">
+        <input class="search grow" placeholder="Rechercher" bind:value={qCar} />
+        <select bind:value={carClass} aria-label="Classe">
           <option value="">Toutes classes</option>
           {#each classes as k}<option value={k}>{k}</option>{/each}
         </select>
@@ -174,20 +183,20 @@
           <tbody>
             {#each cars as x (x.id)}
               <tr class="click" class:sel={hasCar(x.id)} onclick={() => toggleCar(x)}>
-                <td><input type="checkbox" checked={hasCar(x.id)} tabindex="-1" /></td>
-                <td>{x.name}<div class="faint small">{x.id}</div></td>
-                <td class="muted small">{[x.power, x.weight].filter(Boolean).join(' · ')}</td>
-                <td class="r">{#if x.official}<span class="tag">Officiel</span>{:else}<span class="tag mod" title={x.author}>Mod</span>{/if}</td>
+                <td class="ck"><input type="checkbox" checked={hasCar(x.id)} tabindex="-1" /></td>
+                <td>{x.name}<div class="num faint id">{x.id}</div></td>
+                <td class="r muted">{[x.power, x.weight].filter(Boolean).join(' · ')}</td>
+                <td class="tg">{#if x.official}<span class="tag">Officiel</span>{:else}<span class="tag mod" title={x.author}>Mod</span>{/if}</td>
               </tr>
             {:else}
-              <tr><td class="empty" colspan="4">Aucune voiture trouvée.</td></tr>
+              <tr><td class="empty" colspan="4">Aucune voiture.</td></tr>
             {/each}
           </tbody>
         </table>
       </div>
       {#if f.cars.length}
-        <div class="chips">
-          {#each f.cars as x}<button type="button" class="chip" onclick={() => toggleCar(x)} title="Retirer">{x.name} ×</button>{/each}
+        <div class="in chips">
+          {#each f.cars as x}<button type="button" class="sm" onclick={() => toggleCar(x)} title="Retirer">{x.name} ×</button>{/each}
         </div>
       {/if}
     </section>
@@ -196,23 +205,20 @@
   <section class="card">
     <header>
       <h2>Conditions</h2>
-      <div class="row">
-        <span class="faint small">Préréglage</span>
-        <div class="seg">
-          {#each CONDITION_PRESETS as p}
-            <button type="button" class:active={activePreset === p.id} title={p.hint} onclick={() => applyPreset(p)}>{p.label}</button>
-          {/each}
-        </div>
+      <div class="seg">
+        {#each CONDITION_PRESETS as p}
+          <button type="button" class="sm" class:active={activePreset === p.id} title={p.hint} onclick={() => applyPreset(p)}>{p.label}</button>
+        {/each}
       </div>
     </header>
 
-    <div class="cols3">
+    <div class="cols">
       <div class="block">
         <h3>Heure et météo</h3>
         <div class="grid2s">
           <div class="field"><label for="tm">Heure</label><input id="tm" type="time" min="08:00" max="18:00" step="300" bind:value={c.time} /></div>
           <div class="field">
-            <label for="tx">Écoulement du temps</label>
+            <label for="tx">Temps</label>
             <select id="tx" bind:value={c.time_mult}>{#each [1, 2, 4, 8, 16] as m}<option value={m}>× {m}</option>{/each}</select>
           </div>
           <div class="field span2">
@@ -239,94 +245,95 @@
         <div class="grid2s mt">
           <div class="field"><label for="g1">Départ <span class="unit">%</span></label><input id="g1" type="number" min="80" max="100" bind:value={c.grip.start} oninput={() => (c.grip.preset = 'custom')} /></div>
           <div class="field"><label for="g2">Variabilité <span class="unit">%</span></label><input id="g2" type="number" min="0" max="10" bind:value={c.grip.randomness} oninput={() => (c.grip.preset = 'custom')} /></div>
-          <div class="field"><label for="g3">Tours pour +1 %</label><input id="g3" type="number" min="1" max="1000" bind:value={c.grip.lap_gain} oninput={() => (c.grip.preset = 'custom')} /></div>
+          <div class="field"><label for="g3">Tours / +1 %</label><input id="g3" type="number" min="1" max="1000" bind:value={c.grip.lap_gain} oninput={() => (c.grip.preset = 'custom')} /></div>
           <div class="field"><label for="g4">Report <span class="unit">%</span></label><input id="g4" type="number" min="0" max="100" bind:value={c.grip.transfer} oninput={() => (c.grip.preset = 'custom')} /></div>
         </div>
         <div class="field mt">
           <label for="to">Roues hors piste tolérées</label>
           <select id="to" bind:value={c.allowed_tyres_out}>{#each [1, 2, 3] as n}<option value={n}>{n}</option>{/each}</select>
-          <span class="hint faint">Au-delà, le tour est invalidé (règle AC : 2).</span>
         </div>
-        <label class="row chk mt"><input type="checkbox" bind:checked={c.penalties} /> Pénalités (coupes de piste)</label>
+        <label class="chk mt"><input type="checkbox" bind:checked={c.penalties} /> Pénalités</label>
       </div>
 
       <div class="block">
         <h3>Aides</h3>
         <div class="assist">
-          <span>ABS</span>
-          <div class="seg">{#each [['off', 'Coupé'], ['factory', 'Usine'], ['on', 'Activé']] as [v, l]}<button type="button" class:active={c.abs === v} onclick={() => (c.abs = v)}>{l}</button>{/each}</div>
-          <span>Antipatinage</span>
-          <div class="seg">{#each [['off', 'Coupé'], ['factory', 'Usine'], ['on', 'Activé']] as [v, l]}<button type="button" class:active={c.tc === v} onclick={() => (c.tc = v)}>{l}</button>{/each}</div>
+          <label for="abs">ABS</label>
+          <div class="seg" id="abs">{#each [['off', 'Coupé'], ['factory', 'Usine'], ['on', 'Activé']] as [v, l]}<button type="button" class="sm" class:active={c.abs === v} onclick={() => (c.abs = v)}>{l}</button>{/each}</div>
+          <label for="tc">TC</label>
+          <div class="seg" id="tc">{#each [['off', 'Coupé'], ['factory', 'Usine'], ['on', 'Activé']] as [v, l]}<button type="button" class="sm" class:active={c.tc === v} onclick={() => (c.tc = v)}>{l}</button>{/each}</div>
         </div>
-        <div class="field mt"><label for="st">Contrôle de stabilité</label><Slider id="st" bind:value={c.stability} min={0} max={100} unit="%" /></div>
+        <div class="field mt"><label for="st">Stabilité</label><Slider id="st" bind:value={c.stability} min={0} max={100} unit="%" /></div>
         <div class="checks mt">
-          <label class="row chk"><input type="checkbox" bind:checked={c.auto_clutch} /> Embrayage automatique</label>
-          <label class="row chk"><input type="checkbox" bind:checked={c.auto_shifter} /> Boîte automatique</label>
-          <label class="row chk"><input type="checkbox" bind:checked={c.auto_blip} /> Talon-pointe automatique</label>
-          <label class="row chk"><input type="checkbox" bind:checked={c.ideal_line} /> Trajectoire idéale</label>
+          <label class="chk"><input type="checkbox" bind:checked={c.auto_clutch} /> Embrayage auto</label>
+          <label class="chk"><input type="checkbox" bind:checked={c.auto_shifter} /> Boîte auto</label>
+          <label class="chk"><input type="checkbox" bind:checked={c.auto_blip} /> Talon-pointe auto</label>
+          <label class="chk"><input type="checkbox" bind:checked={c.ideal_line} /> Trajectoire idéale</label>
         </div>
-        <p class="hint faint mt">Chaque pilote peut rouler avec moins d'aides, jamais avec plus.</p>
       </div>
-    </div>
 
-    <div class="block real">
-      <h3>Voiture et réalisme</h3>
-      <div class="grid4">
+      <div class="block">
+        <h3>Réalisme</h3>
         <div class="field">
-          <label for="fu">Consommation d'essence</label>
+          <label for="fu">Consommation</label>
           <select id="fu" bind:value={c.fuel_rate}>
-            <option value={0}>Sans consommation</option>
-            {#each [0.5, 1, 2, 3] as m}<option value={m}>× {m}{m === 1 ? ' (réaliste)' : ''}</option>{/each}
+            <option value={0}>Sans</option>
+            {#each [0.5, 1, 2, 3] as m}<option value={m}>× {m}</option>{/each}
           </select>
         </div>
-        <div class="field">
+        <div class="field mt">
           <label for="tw">Usure des pneus</label>
           <select id="tw" bind:value={c.tyre_wear}>
-            <option value={0}>Sans usure</option>
-            {#each [0.5, 1, 2, 3] as m}<option value={m}>× {m}{m === 1 ? ' (réaliste)' : ''}</option>{/each}
+            <option value={0}>Sans</option>
+            {#each [0.5, 1, 2, 3] as m}<option value={m}>× {m}</option>{/each}
           </select>
         </div>
-        <div class="field"><label for="dm">Dégâts mécaniques</label><Slider id="dm" bind:value={c.damage} min={0} max={100} unit="%" /></div>
-        <div class="field"><label for="sl">Aspiration</label><Slider id="sl" bind:value={c.slipstream} min={0} max={10} step={0.5} unit="×" /></div>
+        <div class="field mt"><label for="dm">Dégâts</label><Slider id="dm" bind:value={c.damage} min={0} max={100} unit="%" /></div>
+        <div class="field mt"><label for="sl">Aspiration</label><Slider id="sl" bind:value={c.slipstream} min={0} max={10} step={0.5} unit="×" /></div>
+        <div class="checks mt">
+          <label class="chk"><input type="checkbox" bind:checked={c.tyre_blankets} /> Couvertures chauffantes</label>
+          <label class="chk"><input type="checkbox" bind:checked={c.visual_damage} /> Dégâts visuels</label>
+        </div>
       </div>
-      <div class="row wrap mt">
-        <label class="row chk"><input type="checkbox" bind:checked={c.tyre_blankets} /> Couvertures chauffantes</label>
-        <label class="row chk"><input type="checkbox" bind:checked={c.visual_damage} /> Dégâts visuels</label>
-      </div>
-      <p class="hint faint mt">
-        Q3 relève ces réglages dans le jeu à chaque tour : un tour roulé avec d'autres valeurs (usure, consommation, dégâts, aides en plus, températures) est marqué
-        « Non conforme » et ne compte pas.
-      </p>
     </div>
   </section>
 </form>
 
 <style>
-  .form { display: flex; flex-direction: column; gap: 16px; }
-  .top { gap: 12px; }
+  .form { display: flex; flex-direction: column; gap: 20px; }
+  .crumb { margin-bottom: -4px; }
+  .phead { gap: 14px; }
   .err { color: var(--danger); font-size: 13px; }
-  .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .grid2s { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
-  .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .bad { color: var(--danger); }
+  .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .grid2s { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .block { padding: 18px; min-width: 0; }
+  .block + .block { border-left: 1px solid var(--line); }
   .span2 { grid-column: span 2; }
-  .block h3 { margin-bottom: 10px; }
-  .real { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line-2); }
-  .hint { font-size: 11px; line-height: 1.35; }
-  .mt { margin-top: 12px; }
-  .chk { font-size: 13px; color: var(--text-2); gap: 6px; }
-  .checks { display: flex; flex-direction: column; gap: 6px; }
-  .wrap { flex-wrap: wrap; gap: 18px; }
-  .assist { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; font-size: 13px; color: var(--text-2); }
-  .pick { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  .pick header { margin-bottom: 0; }
-  .sel-name { font-size: 13px; font-weight: 500; color: var(--accent); }
+  .block h3 { margin-bottom: 14px; }
+  .mt { margin-top: 14px; }
+  .checks { display: flex; flex-direction: column; gap: 9px; }
+  .assist { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px 12px; }
+  .pick { display: flex; flex-direction: column; }
+  .sel-name { font-family: var(--display); font-size: 14px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tools { padding-bottom: 12px; }
   .search { width: 100%; }
-  .list { height: 300px; overflow: auto; border: 1px solid var(--line-2); border-radius: var(--radius); }
-  .list td { padding: 6px 10px; }
-  .list .click { cursor: pointer; }
-  .list .click:hover td { background: var(--panel-2); }
-  .small { font-size: 11px; }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .chips .chip { cursor: pointer; padding: 1px 8px; font-weight: 400; }
+  .list { height: 320px; overflow: auto; border-top: 1px solid var(--line); }
+  .list td { padding: 8px 14px; }
+  .list td:first-child { padding-left: 18px; }
+  .list .ck { width: 1%; }
+  .list .tg { width: 1%; text-align: right; }
+  .list .r { font-size: 12px; white-space: normal; }
+  .list td { white-space: normal; }
+  .list .tg { white-space: nowrap; }
+  .id { font-size: 11px; margin-top: 1px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; padding-bottom: 12px; }
+  .chips button { text-transform: none; letter-spacing: 0.02em; font-family: var(--font); font-weight: 500; font-size: 12px; }
+  @media (max-width: 1300px) {
+    .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .block:nth-child(3) { border-left: none; }
+    .block:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  }
 </style>
