@@ -45,7 +45,8 @@ ce qu'elle ne peut pas faire sur un dépôt privé. Aucun secret n'est dans le c
 3. **Actions > Publier une version > Run workflow**, version `0.1.0`.
 4. L'installateur `Q3_0.1.0_x64-setup.exe` apparaît dans **Releases**.
 
-Pour chaque nouvelle version : relancer « Publier une version » avec un numéro supérieur.
+Pour chaque nouvelle version : augmenter `version` dans `src-tauri/tauri.conf.json` et pousser
+sur `main`. La Release est créée automatiquement (« Publier une version » reste lançable à la main).
 Les applis installées se mettent à jour seules.
 
 ### 3. Installation (chaque pilote)

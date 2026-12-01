@@ -1,21 +1,54 @@
 # Publie une nouvelle version de Q3 : compile l'installateur Windows, le signe pour les
 # mises à jour automatiques et crée la « Release » GitHub (avec latest.json).
 #
-# Lancement : onglet Actions > « Publier une version » > Run workflow > numéro (ex. 0.2.0).
+# Automatique : il suffit de pousser sur main un numéro de version plus élevé dans
+# src-tauri/tauri.conf.json. Si la version est déjà publiée, rien ne se passe.
+# Manuel : onglet Actions > « Publier une version » > Run workflow (numéro facultatif).
 name: Publier une version
 
 on:
+  push:
+    branches: [main]
+    paths: [src-tauri/tauri.conf.json]
   workflow_dispatch:
     inputs:
       version:
-        description: "Numéro de version (ex. 0.2.0), supérieur au précédent"
-        required: true
+        description: "Numéro de version (ex. 0.3.0). Vide : celui de tauri.conf.json"
+        required: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          V="${INPUT:-$(node -p 'require("./src-tauri/tauri.conf.json").version')}"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$V" > /dev/null; then
+            echo "La version $V est déjà publiée : rien à faire."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Publication de la version $V."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
   windows:
+    needs: version
+    if: needs.version.outputs.publish == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +70,7 @@ jobs:
       - name: Version et adresse des mises à jour
         shell: bash
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           node -e '
             const fs = require("fs");
@@ -59,10 +92,10 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
         with:
-          tagName: v${{ inputs.version }}
-          releaseName: Q3 ${{ inputs.version }}
+          tagName: v${{ needs.version.outputs.version }}
+          releaseName: Q3 ${{ needs.version.outputs.version }}
           releaseBody: |
-            Première installation : téléchargez `Q3_${{ inputs.version }}_x64-setup.exe` ci-dessous et lancez-le.
+            Première installation : téléchargez `Q3_${{ needs.version.outputs.version }}_x64-setup.exe` ci-dessous et lancez-le.
             Si Windows affiche « Windows a protégé votre ordinateur » : Informations complémentaires > Exécuter quand même.
             Ensuite, Q3 se met à jour tout seul.
           releaseDraft: false
