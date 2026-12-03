@@ -1,6 +1,6 @@
 <script>
   import { app, backend, driverName, isMe, toast } from '../lib/state.svelte.js';
-  import { standings, improvements } from '../lib/ranking.js';
+  import { standings, improvements, counts } from '../lib/ranking.js';
   import { lapsOfEvent, eventStatus, STATUS_LABEL, contentStatus, conditionsChips, GRIP_PRESETS, ASSIST_LABEL, weatherLabel } from '../lib/events.js';
   import { lapTime, gap, sector, dateTime, remaining, trackLength, initials } from '../lib/format.js';
   import QuickPlay from './QuickPlay.svelte';
@@ -22,7 +22,7 @@
   const nSect = $derived(Math.max(0, ...rows.map((r) => r.best?.sectors_ms?.length || 0)));
   const bestSect = $derived(Array.from({ length: nSect }, (_, i) => Math.min(...rows.map((r) => r.best_sectors[i] ?? Infinity))));
   const feed = $derived(improvements(laps, ev).reverse().slice(0, 6));
-  const nonConform = $derived(laps.filter((l) => l.conform === false).length);
+  const nCounted = $derived(laps.filter(counts).length);
   const nChronos = $derived(laps.length);
   const champ = $derived(app.championships.find((c) => c.id === ev.championship_id));
   const c = $derived(ev.conditions);
@@ -104,8 +104,8 @@
       <div class="v">{me?.position ? `P${me.position}` : '—'}{#if me?.position}<span class="unit">/ {ranked}</span>{/if}</div>
     </div>
     <div class="tile">
-      <div class="k">Non conformes</div>
-      <div class="v" class:warn={nonConform}>{nonConform}</div>
+      <div class="k">Tours chronos</div>
+      <div class="v">{nCounted}</div>
     </div>
   </div>
 
@@ -244,7 +244,6 @@
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
   .actions > button { min-height: 40px; padding: 6px 18px; }
   .tabs { margin-top: 4px; }
-  .tile .v.warn { color: var(--warn); }
   .cmp { width: 1%; padding-top: 0; padding-bottom: 0; }
   .feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .feed li { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line-2); font-size: 13px; }
