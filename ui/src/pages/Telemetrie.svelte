@@ -1,6 +1,6 @@
 <script>
   import { app, backend, driverName, isMe } from '../lib/state.svelte.js';
-  import { counts } from '../lib/ranking.js';
+  import { counts, whyNot } from '../lib/ranking.js';
   import { lapsOfEvent, eventStatus } from '../lib/events.js';
   import { lapTime, gap, comboKey, dateTime } from '../lib/format.js';
   import { deltaSeries, miniSectors, brakingZones, lapLength } from '../lib/telemetry.js';
@@ -77,7 +77,8 @@
   const vmax = (t) => (t ? Math.max(...t.speed) : null);
 
   function lapOption(l) {
-    const note = l.source === 'simulation' ? ' (simulé)' : !l.valid ? ' (invalide)' : '';
+    const why = whyNot(l);
+    const note = why ? ` (${why.toLowerCase()})` : '';
     return `${driverName(l.driver_id)} · T${l.lap_number} · ${lapTime(l.lap_time_ms)}${note} · ${dateTime(l.recorded_at)}`;
   }
   function setA(id) {

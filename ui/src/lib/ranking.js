@@ -1,12 +1,31 @@
 // Règles de classement : une seule implémentation, utilisée en ligne et en démonstration.
 //
-// Un tour compte s'il est lancé, valide (pas de coupe), réel (pas simulé) et conforme aux
-// conditions de l'événement. Départage : meilleur tour, puis deuxième meilleur tour.
+// Un tour compte s'il est lancé (de ligne à ligne, chronométré par Q3), réel (pas simulé)
+// et conforme aux conditions de l'événement. Les limites de piste ne sont pas jugées : c'est
+// le fair-play des pilotes qui compte, un tour « coupé » compte donc.
+// Départage : meilleur tour, puis deuxième meilleur tour.
 
 import { eventStatus, lapsOfEvent } from './events.js';
 
+/**
+ * En dessous, ce n'est pas un tour : les anciennes versions de Q3 (chrono d'AC) prenaient
+ * pour un tour le passage de la ligne juste après une téléportation (Active Reset).
+ */
+export const MIN_LAP_MS = 15000;
+
 export function counts(lap) {
-  return lap.valid && lap.kind === 'flying' && lap.source !== 'simulation' && lap.conform !== false;
+  return lap.kind === 'flying' && lap.source !== 'simulation' && lap.conform !== false && lap.lap_time_ms >= MIN_LAP_MS;
+}
+
+/** Pourquoi un tour ne compte pas (null s'il compte). */
+export function whyNot(lap) {
+  if (lap.source === 'simulation') return 'Tour simulé';
+  if (lap.kind === 'out') return 'Sortie des stands';
+  if (lap.kind === 'in') return 'Rentrée aux stands';
+  if (lap.kind !== 'flying') return 'Tour incomplet';
+  if (lap.lap_time_ms < MIN_LAP_MS) return 'Téléportation, pas un tour';
+  if (lap.conform === false) return lap.conform_reasons?.length ? lap.conform_reasons.join(' ; ') : 'Non conforme';
+  return null;
 }
 
 /** Classement d'un ensemble de tours ; une ligne par pilote, triée par position. */

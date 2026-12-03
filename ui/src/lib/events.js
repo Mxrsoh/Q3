@@ -53,8 +53,6 @@ export function defaultConditions() {
     tyre_wear: 0,
     damage: 0,
     tyre_blankets: true,
-    penalties: true,
-    allowed_tyres_out: 2,
     visual_damage: true,
     slipstream: 1,
   };
@@ -66,19 +64,19 @@ export const CONDITION_PRESETS = [
     id: 'duel',
     label: 'Duel',
     hint: 'Aides d’usine, sans usure, sans consommation, sans dégâts',
-    apply: { abs: 'factory', tc: 'factory', stability: 0, auto_clutch: false, auto_shifter: false, auto_blip: true, ideal_line: false, fuel_rate: 0, tyre_wear: 0, damage: 0, tyre_blankets: true, penalties: true },
+    apply: { abs: 'factory', tc: 'factory', stability: 0, auto_clutch: false, auto_shifter: false, auto_blip: true, ideal_line: false, fuel_rate: 0, tyre_wear: 0, damage: 0, tyre_blankets: true },
   },
   {
     id: 'pro',
     label: 'Pro',
     hint: 'Aides coupées, usure, consommation et dégâts réels',
-    apply: { abs: 'off', tc: 'off', stability: 0, auto_clutch: false, auto_shifter: false, auto_blip: false, ideal_line: false, fuel_rate: 1, tyre_wear: 1, damage: 100, tyre_blankets: false, penalties: true },
+    apply: { abs: 'off', tc: 'off', stability: 0, auto_clutch: false, auto_shifter: false, auto_blip: false, ideal_line: false, fuel_rate: 1, tyre_wear: 1, damage: 100, tyre_blankets: false },
   },
   {
     id: 'realiste',
     label: 'Réaliste',
     hint: 'Aides d’usine, usure, consommation et dégâts réels',
-    apply: { abs: 'factory', tc: 'factory', stability: 0, auto_clutch: false, auto_shifter: false, auto_blip: true, ideal_line: false, fuel_rate: 1, tyre_wear: 1, damage: 100, tyre_blankets: true, penalties: true },
+    apply: { abs: 'factory', tc: 'factory', stability: 0, auto_clutch: false, auto_shifter: false, auto_blip: true, ideal_line: false, fuel_rate: 1, tyre_wear: 1, damage: 100, tyre_blankets: true },
   },
 ];
 
@@ -108,7 +106,8 @@ const mult = (v) => (v === 0 ? 'sans' : `×${+(+v).toFixed(2)}`);
 /**
  * Conformité d'un tour aux règles de l'événement, d'après les conditions relevées dans le
  * jeu. Principe : les aides peuvent être inférieures à celles autorisées, jamais
- * supérieures ; usure, consommation et dégâts doivent être identiques.
+ * supérieures ; usure, consommation et dégâts doivent être identiques. Les limites de
+ * piste (pénalités, roues hors piste) ne sont pas jugées : fair-play.
  * Renvoie { ok, checked, reasons }.
  */
 export function conformity(lap, ev) {
@@ -127,7 +126,6 @@ export function conformity(lap, ev) {
   if (c.ideal_line === false && lc.ideal_line) reasons.push('Trajectoire idéale affichée');
   if (c.abs === 'off' && lc.abs_on) reasons.push('ABS actif');
   if (c.tc === 'off' && lc.tc_on) reasons.push('Antipatinage actif');
-  if (c.penalties && lc.penalties === false) reasons.push('Pénalités désactivées');
   return { ok: reasons.length === 0, checked: true, reasons };
 }
 

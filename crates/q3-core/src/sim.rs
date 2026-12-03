@@ -190,7 +190,8 @@ fn speed_profile(track: &Track, d: &DriverModel, rng: &mut Rng) -> Vec<f32> {
     v
 }
 
-/// Déroulé de session : tour de mise en route, tours lancés, une coupe, rentrée aux stands.
+/// Déroulé de session : tour de mise en route, tours lancés, une coupe, un Active Reset,
+/// rentrée aux stands.
 #[derive(Debug, Clone)]
 pub struct SimSession {
     pub track: Track,
@@ -202,18 +203,31 @@ pub struct SimSession {
     pub layout: String,
     /// Abscisse dans le tour courant, en m.
     s: f32,
-    lap_t: f32,
+    /// Temps du tour selon le jeu, en s (f64 : pas de dérive sur une longue session).
+    lap_t: f64,
     completed: i32,
     best_ms: i32,
     last_ms: i32,
     last_sector_ms: i32,
     sector: i32,
-    sector_start_t: f32,
+    sector_start_t: f64,
     /// Nombre de tours complets à rouler avant de rentrer.
     pub planned_laps: i32,
     /// Tour (numéro 1-basé) sur lequel le pilote coupe un virage.
     pub cut_lap: i32,
     cut_now: bool,
+    /// Tour (numéro AC 1-basé) sur lequel le pilote rate son tour et se téléporte avant la
+    /// ligne (Active Reset) : comme AC, le chrono du jeu continue et le passage suivant
+    /// n'est pas compté. 0 = jamais.
+    pub reset_lap: i32,
+    reset_done: bool,
+    ac_skip: bool,
+    /// Temps de session, en s.
+    session_t: f64,
+    /// Instants (ms de session) des passages de ligne et des téléportations : la vérité
+    /// terrain des tests.
+    pub line_times: Vec<f64>,
+    pub reset_times: Vec<f64>,
     finished: bool,
     in_pit_lane: bool,
     /// Pédales filtrées (réponse du pilote, constante de temps ~0,1 s).
@@ -246,6 +260,12 @@ impl SimSession {
             planned_laps,
             cut_lap: 3,
             cut_now: false,
+            reset_lap: 4,
+            reset_done: false,
+            ac_skip: false,
+            session_t: 0.0,
+            line_times: Vec::new(),
+            reset_times: Vec::new(),
             finished: false,
             in_pit_lane: true,
             gas_f: 0.0,
@@ -279,7 +299,16 @@ impl SimSession {
         let v_next = self.profile[(i + 1) % n];
         let a_long = (v_next * v_next - v * v) / (2.0 * self.track.ds);
         self.s += v * DT;
-        self.lap_t += DT;
+        self.lap_t += DT as f64;
+        self.session_t += DT as f64;
+
+        // Active Reset à mi-tour : retour 7 % avant la ligne, le chrono d'AC continue.
+        if lap_no == self.reset_lap && !self.reset_done && self.s > 0.5 * l && self.s < l {
+            self.reset_done = true;
+            self.ac_skip = true;
+            self.s = 0.93 * l;
+            self.reset_times.push(self.session_t * 1000.0);
+        }
 
         // Sortie de la voie des stands au tour de mise en route.
         if self.completed == 0 && self.s > 0.98 * l {
@@ -293,7 +322,16 @@ impl SimSession {
         }
 
         // Passage de la ligne.
-        if self.s >= l && !self.finished {
+        if self.s >= l {
+            // Instant exact du passage (vitesse constante sur la trame).
+            let over = if v > 0.0 { ((self.s - l) / v) as f64 } else { 0.0 };
+            self.line_times.push((self.session_t - over) * 1000.0);
+        }
+        if self.s >= l && self.ac_skip {
+            // Passage après une téléportation : AC ne compte pas le tour.
+            self.s -= l;
+            self.ac_skip = false;
+        } else if self.s >= l && !self.finished {
             self.s -= l;
             let lap_ms = (self.lap_t * 1000.0).round() as i32;
             let valid = !(lap_no == self.cut_lap);
@@ -446,23 +484,32 @@ mod tests {
                 laps.push(l);
             }
         }
-        let kinds: Vec<_> = laps.iter().map(|l| (l.lap_number, l.kind, l.valid, l.lap_time_ms)).collect();
-        // Mise en route (incomplète), puis les tours 2 à 5 lancés dont le 3 coupé ; le tour
-        // de rentrée n'est jamais bouclé (arrêt avant la ligne).
-        assert_eq!(laps.len(), 5, "{kinds:?}");
-        assert_eq!(laps[0].kind, LapKind::Incomplete);
-        for l in &laps[1..] {
-            assert_eq!(l.kind, LapKind::Flying, "{kinds:?}");
+        // Vérité terrain : tours de ligne à ligne sans téléportation entre les deux.
+        let expected: Vec<f64> = sim
+            .line_times
+            .windows(2)
+            .filter(|w| !sim.reset_times.iter().any(|r| *r > w[0] && *r < w[1]))
+            .map(|w| w[1] - w[0])
+            .collect();
+        let got: Vec<_> = laps.iter().map(|l| (l.lap_number, l.kind, l.lap_time_ms)).collect();
+        // Mise en route jusqu'à la ligne (non chronométrée), tours AC 2 et 3 (le 3 coupé,
+        // compté quand même), tour 4 abandonné par un Active Reset puis relancé, tour 5 ;
+        // le tour de rentrée n'est jamais bouclé (arrêt avant la ligne).
+        assert_eq!(sim.reset_times.len(), 1);
+        assert_eq!(laps.len(), 4, "{got:?} attendu {expected:?}");
+        assert_eq!(expected.len(), 4);
+        for (l, e) in laps.iter().zip(&expected) {
+            assert_eq!(l.kind, LapKind::Flying, "{got:?}");
+            assert!(l.valid);
+            assert!((l.lap_time_ms as f64 - e).abs() <= 20.0, "{} ms au lieu de {e} ms", l.lap_time_ms);
             assert_eq!(l.sectors_ms.len(), 3, "secteurs {:?}", l.sectors_ms);
             assert_eq!(l.sectors_ms.iter().sum::<i32>(), l.lap_time_ms);
             assert!(l.lap_time_ms > 60_000 && l.lap_time_ms < 200_000, "{}", l.lap_time_ms);
             let tel = l.telemetry.as_ref().expect("télémétrie");
             assert_eq!(*tel.t.last().unwrap() as i32, l.lap_time_ms);
         }
-        let cut = laps.iter().find(|l| l.lap_number == 3).unwrap();
-        assert!(!cut.valid);
-        assert_eq!(cut.invalid_reason.as_deref(), Some("Coupe de piste"));
-        assert_eq!(laps.iter().filter(|l| l.counts()).count(), 3);
+        assert_eq!(laps.iter().map(|l| l.lap_number).collect::<Vec<_>>(), vec![1, 2, 3, 4]);
+        assert_eq!(laps.iter().filter(|l| l.counts()).count(), 4);
         assert!(laps.iter().all(|l| l.session_id == laps[0].session_id), "une seule session");
     }
 }

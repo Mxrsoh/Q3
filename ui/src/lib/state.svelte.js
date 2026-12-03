@@ -93,7 +93,7 @@ export async function quickPlay(ev, carId, skin) {
   toast(`Lancement : ${car.name} sur ${ev.track.name}…`);
   try {
     await call('quick_play', {
-      event: { id: ev.id, cars: ev.cars.map((c) => c.id), track: ev.track.id, layout: ev.track.layout || '', allowed_tyres_out: ev.conditions?.allowed_tyres_out ?? 2 },
+      event: { id: ev.id, cars: ev.cars.map((c) => c.id), track: ev.track.id, layout: ev.track.layout || '' },
       launch: {
         car: car.id,
         skin: skin || '',

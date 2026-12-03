@@ -40,7 +40,6 @@ pub struct ActiveEvent {
     pub cars: Vec<String>,
     pub track: String,
     pub layout: String,
-    pub allowed_tyres_out: i32,
 }
 
 pub struct AppState {
@@ -119,33 +118,25 @@ pub fn spawn(app: AppHandle, state: Arc<AppState>) {
         .expect("fil d'enregistrement");
 }
 
-/// Roues hors piste tolérées : règle de l'événement lancé, sinon réglage général.
-fn allowed_out(state: &AppState, settings: &Settings) -> i32 {
-    state.active_event.lock().unwrap().as_ref().map(|e| e.allowed_tyres_out).filter(|v| *v >= 0).unwrap_or(settings.allowed_tyres_out)
-}
-
 fn run(app: AppHandle, state: Arc<AppState>) {
     let mut settings = state.settings.lock().unwrap().clone();
     let mut source = make_source(&settings);
-    let mut allowed = allowed_out(&state, &settings);
-    let mut rec = LapRecorder::new(RecorderConfig { allowed_tyres_out: allowed, ..Default::default() });
+    let mut rec = LapRecorder::new(RecorderConfig::default());
     let mut last_emit = Instant::now();
     let mut was_connected = false;
 
     loop {
         // Réglages modifiés : on fige le tour en attente et on repart sur la nouvelle source.
         let current = state.settings.lock().unwrap().clone();
-        let now_allowed = allowed_out(&state, &current);
-        if current.simulation != settings.simulation || current.sim_speed != settings.sim_speed || now_allowed != allowed {
+        if current.simulation != settings.simulation || current.sim_speed != settings.sim_speed {
             if let Some(l) = rec.flush() {
                 store_lap(&app, &state, l, source.name());
             }
-            if current.simulation != settings.simulation || current.sim_speed != settings.sim_speed {
-                source = make_source(&current);
-            }
+            source = make_source(&current);
             settings = current;
-            allowed = now_allowed;
-            rec = LapRecorder::new(RecorderConfig { allowed_tyres_out: allowed, ..Default::default() });
+            rec = LapRecorder::new(RecorderConfig::default());
+        } else {
+            settings = current;
         }
 
         let steps = if settings.simulation { settings.sim_speed.clamp(1, 32) } else { 1 };
@@ -172,7 +163,8 @@ fn run(app: AppHandle, state: Arc<AppState>) {
                 st.car = f.car.clone();
                 st.track = f.track.clone();
                 st.layout = f.layout.clone();
-                st.lap_ms = f.current_time_ms;
+                // Chrono de Q3 (0 tant que la ligne n'a pas été franchie, après un reset).
+                st.lap_ms = rec.current_lap_ms().unwrap_or(0);
                 st.speed_kmh = f.speed_kmh;
                 st.in_pit_lane = f.is_in_pit_lane;
             } else {

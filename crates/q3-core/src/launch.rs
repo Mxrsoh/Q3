@@ -82,8 +82,6 @@ pub struct Conditions {
     /// Dégâts mécaniques, %.
     pub damage: f32,
     pub tyre_blankets: bool,
-    pub penalties: bool,
-    pub allowed_tyres_out: i32,
     pub visual_damage: bool,
     pub slipstream: f32,
 }
@@ -112,8 +110,6 @@ impl Default for Conditions {
             tyre_wear: 0.0,
             damage: 0.0,
             tyre_blankets: true,
-            penalties: true,
-            allowed_tyres_out: 2,
             visual_damage: true,
             slipstream: 1.0,
         }
@@ -150,8 +146,8 @@ pub fn race_ini(l: &Launch) -> String {
     let _ = writeln!(s, "[HEADER]\nVERSION=2\n");
     let _ = writeln!(
         s,
-        "[RACE]\nTRACK={}\nCONFIG_TRACK={}\nMODEL={}\nMODEL_CONFIG=\nCARS=1\nAI_LEVEL=98\nFIXED_SETUP=0\nPENALTIES={}\nJUMP_START_PENALTY=0\nDRIFT_MODE=0\nRACE_LAPS=0\nSKIN={}\n",
-        l.track, l.layout, l.car, b(c.penalties), l.skin
+        "[RACE]\nTRACK={}\nCONFIG_TRACK={}\nMODEL={}\nMODEL_CONFIG=\nCARS=1\nAI_LEVEL=98\nFIXED_SETUP=0\nPENALTIES=0\nJUMP_START_PENALTY=0\nDRIFT_MODE=0\nRACE_LAPS=0\nSKIN={}\n",
+        l.track, l.layout, l.car, l.skin
     );
     let _ = writeln!(
         s,
@@ -180,7 +176,9 @@ pub fn race_ini(l: &Launch) -> String {
         "SESSION_START={:.0}\nRANDOMNESS={:.0}\nLAP_GAIN={:.0}\nSESSION_TRANSFER={:.0}\n",
         c.grip.start, c.grip.randomness, c.grip.lap_gain, c.grip.transfer
     );
-    let _ = writeln!(s, "[LAP_INVALIDATOR]\nALLOWED_TYRES_OUT={}\n", c.allowed_tyres_out);
+    // Limites de piste non jugées (fair-play) : ni pénalité, ni tour invalidé par le jeu
+    // (invalide au-delà de N roues dehors : 4 ne peut jamais être dépassé).
+    let _ = writeln!(s, "[LAP_INVALIDATOR]\nALLOWED_TYRES_OUT=4\n");
     let _ = writeln!(s, "[GROOVE]\nVIRTUAL_LAPS=10\nMAX_LAPS=30\nSTARTING_LAPS=0\n");
     let _ = writeln!(s, "[GHOST_CAR]\nRECORDING=0\nPLAYING=0\nLOAD=0\nFILE=\nENABLED=0\nSECONDS_ADVANTAGE=0\n");
     let _ = writeln!(s, "[REMOTE]\nACTIVE=0\n\n[REPLAY]\nACTIVE=0\nFILENAME=\n\n[BENCHMARK]\nACTIVE=0\n\n[OPTIONS]\nUSE_MPH=0");
@@ -227,6 +225,8 @@ mod tests {
         let r = race_ini(&l);
         assert!(r.contains("TRACK=ks_vallelunga\r\nCONFIG_TRACK=club_circuit\r\nMODEL=ks_porsche_911_gt3_r_2016"));
         assert!(r.contains("SUN_ANGLE=48.00"));
+        assert!(r.contains("PENALTIES=0\r\n"));
+        assert!(r.contains("[LAP_INVALIDATOR]\r\nALLOWED_TYRES_OUT=4\r\n"));
         assert!(r.contains("PRESET=3\r\nSESSION_START=95\r\nRANDOMNESS=2\r\nLAP_GAIN=132\r\nSESSION_TRANSFER=90"));
         assert!(r.contains("[SESSION_0]\r\nNAME=Practice\r\nTYPE=1\r\nDURATION_MINUTES=60\r\nSPAWN_SET=PIT"));
         let a = assists_ini(&c);

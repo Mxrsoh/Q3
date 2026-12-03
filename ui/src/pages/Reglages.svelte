@@ -24,7 +24,7 @@
   });
 
   async function saveSettings() {
-    await call('settings_set', { settings: { ...settings, sim_speed: +settings.sim_speed, allowed_tyres_out: +settings.allowed_tyres_out } });
+    await call('settings_set', { settings: { ...settings, sim_speed: +settings.sim_speed } });
     paths = await call('ac_paths');
     saved = 'Réglages enregistrés.';
     setTimeout(() => (saved = null), 2500);
@@ -115,12 +115,6 @@
             <label for="sp">Vitesse simulateur</label>
             <select id="sp" bind:value={settings.sim_speed} onchange={saveSettings}>
               {#each [1, 4, 8, 16] as s}<option value={s}>× {s}</option>{/each}
-            </select>
-          </div>
-          <div class="field">
-            <label for="to">Roues hors piste</label>
-            <select id="to" bind:value={settings.allowed_tyres_out} onchange={saveSettings} title="Au-delà, le tour est marqué « Coupe de piste »">
-              {#each [1, 2, 3] as s}<option value={s}>{s}</option>{/each}
             </select>
           </div>
         </div>

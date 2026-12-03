@@ -1,6 +1,6 @@
 <script>
   import { app, backend, driverName, isMe, toast } from '../lib/state.svelte.js';
-  import { standings, improvements, sessions } from '../lib/ranking.js';
+  import { standings, improvements } from '../lib/ranking.js';
   import { lapsOfEvent, eventStatus, STATUS_LABEL, contentStatus, conditionsChips, GRIP_PRESETS, ASSIST_LABEL, weatherLabel } from '../lib/events.js';
   import { lapTime, gap, sector, dateTime, remaining, trackLength, initials } from '../lib/format.js';
   import QuickPlay from './QuickPlay.svelte';
@@ -23,7 +23,7 @@
   const bestSect = $derived(Array.from({ length: nSect }, (_, i) => Math.min(...rows.map((r) => r.best_sectors[i] ?? Infinity))));
   const feed = $derived(improvements(laps, ev).reverse().slice(0, 6));
   const nonConform = $derived(laps.filter((l) => l.conform === false).length);
-  const nChronos = $derived(sessions(laps).reduce((n, s) => n + Math.min(5, s.counted.length), 0));
+  const nChronos = $derived(laps.length);
   const champ = $derived(app.championships.find((c) => c.id === ev.championship_id));
   const c = $derived(ev.conditions);
   const multiCar = $derived(ev.cars.length > 1);
@@ -197,8 +197,7 @@
           <tr><td>Vent</td><td>{c.wind_max ? `${c.wind_min}–${c.wind_max} km/h · ${c.wind_dir}°` : 'Aucun'}</td></tr>
           <tr><td>Adhérence</td><td>{GRIP_PRESETS.find((g) => g.id === c.grip.preset)?.label ?? 'Personnalisée'} · {c.grip.start} %</td></tr>
           <tr><td>Évolution</td><td>+1 % / {c.grip.lap_gain} tours</td></tr>
-          <tr><td>Hors-piste toléré</td><td>{c.allowed_tyres_out} roues</td></tr>
-          <tr><td>Pénalités</td><td>{yes(c.penalties)}</td></tr>
+          <tr><td>Limites de piste</td><td>Fair-play (non jugées)</td></tr>
         </tbody>
       </table>
     </div>

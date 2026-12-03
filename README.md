@@ -13,9 +13,10 @@ automatiquement les tours, la télémétrie et le classement.
   jeu fermé.
 - **Contenu manquant** : si l'autre a créé un événement avec un mod absent de ton PC, Q3
   affiche son nom, son auteur, sa version et le lien vers sa page.
-- **Tours** : enregistrés automatiquement, avec la validité (coupes) et la **conformité**
-  aux conditions de l'événement (relevées dans le jeu à chaque tour). Classement trié par
-  temps, départage au deuxième meilleur tour.
+- **Tours** : chronométrés par Q3 lui-même (compatible Active Reset), avec la
+  **conformité** aux conditions de l'événement (relevées dans le jeu à chaque tour). Les
+  limites de piste ne sont pas jugées : fair-play. Classement trié par temps, départage au
+  deuxième meilleur tour.
 - **Télémétrie** : superposition de deux tours, écart cumulé, plan du circuit par
   mini-secteurs, analyse des freinages.
 - **Setups** : publication, installation en un clic dans le bon dossier, comparaison.
@@ -61,15 +62,24 @@ avec un pseudo, un e-mail et un mot de passe.
 ### Lecture du jeu
 
 Q3 lit la mémoire partagée d'Assetto Corsa (`acpmf_physics`, `acpmf_graphics`,
-`acpmf_static`) à 60 Hz. Un tour est figé une demi-seconde après le passage de la ligne,
-le temps que le jeu publie le chrono officiel.
+`acpmf_static`) à 60 Hz et **chronomètre les tours lui-même** : avec un Active Reset
+(téléportation avant la ligne pour relancer un tour), le chrono d'AC continue de tourner
+et ajoute au tour suivant le temps perdu (+15 s ou plus). Q3 n'en tient pas compte.
 
 | Règle | Détail |
 |---|---|
-| Tour lancé | Commencé sur la ligne, sans passage par la voie des stands |
-| Coupe | Plus de roues hors piste que la tolérance de l'événement (défaut 2) pendant 2 trames |
-| Invalidé par AC | Plus rapide que le meilleur tour mais non retenu par le jeu |
+| Horloge | Temps de jeu (arrêté en pause), recousu quand AC remet son chrono à zéro |
+| Ligne | Passage de la position sur le tour de 0,99 à 0,00, instant interpolé entre deux trames |
+| Téléportation | Déplacement impossible vu la vitesse : le tour en cours est abandonné, le suivant part au prochain passage de la ligne |
+| Tour | De ligne à ligne, sans téléportation, en passant par tout le circuit. Si AC a chronométré le même tour (écart ≤ 50 ms), son temps officiel est repris |
+| Tour lancé | Sans passage par la voie des stands (sinon tour de sortie ou de rentrée) |
+| Session | Une sortie en piste : nouvelle session au retour au stand |
+| Secteurs | Limites apprises de l'index de secteur du jeu, temps recalculés par Q3 |
+| Limites de piste | Non jugées (fair-play) ; Quick Play coupe les pénalités du jeu |
 | Conformité | Consommation, usure, dégâts identiques à l'événement ; aides au plus égales ; températures à ±2 °C (air) et ±3 °C (piste) ; adhérence au moins égale au départ prévu |
+
+Les tours des versions précédentes (chrono d'AC) restent affichés ; ceux de moins de 15 s,
+produits par une téléportation, ne comptent pas.
 
 Heure et météo ne sont pas exposées par le jeu : Quick Play les impose. Une session lancée
 autrement reste vérifiée sur tout le reste.
@@ -114,6 +124,7 @@ supabase         schéma de la base
 Ces points ne peuvent pas être testés hors de Windows :
 
 1. Lecture de la mémoire partagée (structures vérifiées par tests de décalage).
-2. Détection des coupes et des tours invalidés par AC.
+2. Chronométrage maison : passage de la ligne, détection des téléportations (Active Reset),
+   reprise du temps officiel d'AC quand il correspond.
 3. Quick Play : démarrage de `acs.exe` via Steam.
 4. Unités des réglages relevés (dégâts et stabilité en fraction ou en %, gérés des deux façons).

@@ -248,11 +248,7 @@
           <div class="field"><label for="g3">Tours / +1 %</label><input id="g3" type="number" min="1" max="1000" bind:value={c.grip.lap_gain} oninput={() => (c.grip.preset = 'custom')} /></div>
           <div class="field"><label for="g4">Report <span class="unit">%</span></label><input id="g4" type="number" min="0" max="100" bind:value={c.grip.transfer} oninput={() => (c.grip.preset = 'custom')} /></div>
         </div>
-        <div class="field mt">
-          <label for="to">Roues hors piste tolérées</label>
-          <select id="to" bind:value={c.allowed_tyres_out}>{#each [1, 2, 3] as n}<option value={n}>{n}</option>{/each}</select>
-        </div>
-        <label class="chk mt"><input type="checkbox" bind:checked={c.penalties} /> Pénalités</label>
+        <p class="faint small mt">Limites de piste non jugées : fair-play. Pas de pénalité en jeu.</p>
       </div>
 
       <div class="block">

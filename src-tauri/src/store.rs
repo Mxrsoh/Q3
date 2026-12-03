@@ -35,8 +35,6 @@ pub struct Settings {
     pub simulation: bool,
     /// Accélération du simulateur (1 = temps réel).
     pub sim_speed: u32,
-    /// Roues hors piste tolérées avant de déclarer une coupe.
-    pub allowed_tyres_out: i32,
     /// Dossier « Documents\Assetto Corsa » s'il n'est pas à l'emplacement standard.
     pub ac_documents_override: Option<String>,
     /// Dossier d'installation du jeu (celui de acs.exe) s'il n'est pas détecté.
@@ -45,7 +43,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { simulation: false, sim_speed: 8, allowed_tyres_out: 2, ac_documents_override: None, ac_install_override: None }
+        Self { simulation: false, sim_speed: 8, ac_documents_override: None, ac_install_override: None }
     }
 }
 
