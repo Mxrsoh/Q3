@@ -1,6 +1,6 @@
 <script>
   // Traces superposées de deux tours, panneaux empilés sur un axe de distance commun.
-  // Survol : curseur partagé avec le plan du circuit. Glisser : zoom. Double-clic : tout le tour.
+  // Survol : curseur partagé avec le plan du circuit. Glisser ou molette : zoom. Double-clic : tout le tour.
   import { valueAt, visibleIndices, ticks, lapLength } from '../lib/telemetry.js';
 
   let { a, b = null, delta = null, cursor = $bindable(null), range = $bindable(null), labelA = 'A', labelB = 'B' } = $props();
@@ -126,6 +126,30 @@
     }
     drag = null;
   }
+
+  // Molette : zoom centré sur le point sous le curseur, qui reste fixe à l'écran.
+  const MIN_SPAN = 20;
+  function onWheel(e) {
+    const px = localX(e);
+    if (px < ML || px > ML + plotW || !e.deltaY) return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+    const factor = Math.exp(Math.max(-1, Math.min(1, e.deltaY * unit * 0.0015)));
+    const span = d1 - d0;
+    const next = Math.max(MIN_SPAN, Math.min(L, span * factor));
+    if (next >= L) {
+      range = null;
+      return;
+    }
+    const anchor = xinv(px);
+    let lo = anchor - ((anchor - d0) / span) * next;
+    lo = Math.max(0, Math.min(L - next, lo));
+    range = [lo, lo + next];
+  }
+  function wheel(node) {
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return () => node.removeEventListener('wheel', onWheel);
+  }
 </script>
 
 <div class="chart" bind:clientWidth={width}>
@@ -184,6 +208,7 @@
           drag = null;
         }}
         ondblclick={() => (range = null)}
+        {@attach wheel}
       />
     </svg>
   {/if}

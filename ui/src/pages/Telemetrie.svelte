@@ -154,7 +154,7 @@
           <span class="num">V max {[telA, telB].filter(Boolean).map((t) => vmax(t).toFixed(0)).join(' / ')}<span class="unit">km/h</span></span>
         </div>
       </header>
-      <div class="in" title="Glisser pour zoomer · double-clic : tour complet">
+      <div class="in" title="Molette ou glisser pour zoomer · double-clic : tour complet">
         <TraceChart a={telA} b={telB} {delta} bind:cursor bind:range {labelA} {labelB} />
       </div>
     </section>
