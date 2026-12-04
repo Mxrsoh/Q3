@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use q3_core::content::Content;
 use q3_core::launch::Launch;
+use q3_core::track_map::TrackOutline;
 use service::{ActiveEvent, AppState, Status};
 use setups::LocalSetup;
 use store::{Settings, Store, StoredLap};
@@ -112,6 +113,15 @@ async fn ac_content(state: AppS<'_>, refresh: bool) -> Result<Content, String> {
     Ok(c)
 }
 
+/// Axe et largeur de piste du circuit installé (ligne d'IA) ; `None` s'il est absent.
+#[tauri::command]
+async fn track_outline(state: AppS<'_>, track: String, layout: String) -> Result<Option<TrackOutline>, String> {
+    let Some(dir) = state.install_dir() else { return Ok(None) };
+    tauri::async_runtime::spawn_blocking(move || q3_core::track_map::load(&dir, &track, &layout))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Quick Play : écrit la session de l'événement et démarre le jeu.
 #[tauri::command]
 async fn quick_play(state: AppS<'_>, event: ActiveEvent, launch: Launch) -> Result<(), String> {
@@ -211,6 +221,7 @@ pub fn run() {
             read_setup,
             install_setup,
             ac_content,
+            track_outline,
             quick_play,
             active_event,
             app_version,

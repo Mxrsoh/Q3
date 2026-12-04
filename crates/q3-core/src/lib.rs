@@ -7,7 +7,8 @@
 //! - [`sim`] : simulateur de session ;
 //! - [`setup`] : empreinte des fichiers de setup ;
 //! - [`content`] : voitures, circuits et météos installés ;
-//! - [`launch`] : fichiers de lancement d'une session d'événement.
+//! - [`launch`] : fichiers de lancement d'une session d'événement ;
+//! - [`track_map`] : plan du circuit (axe et largeur de piste) depuis la ligne d'IA.
 
 pub mod ac;
 pub mod content;
@@ -18,6 +19,7 @@ pub mod resample;
 pub mod setup;
 pub mod shm;
 pub mod sim;
+pub mod track_map;
 
 pub use frame::{Aids, Frame, GameStatus};
 pub use recorder::{LapConditions, LapKind, LapRecord, LapRecorder, RecorderConfig};

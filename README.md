@@ -17,7 +17,9 @@ automatiquement les tours, la télémétrie et le classement.
   **conformité** aux conditions de l'événement (relevées dans le jeu à chaque tour). Les
   limites de piste ne sont pas jugées : fair-play. Classement trié par temps, départage au
   deuxième meilleur tour.
-- **Télémétrie** : superposition de deux tours, écart cumulé, plan du circuit par
+- **Télémétrie** : superposition de deux tours, écart cumulé, grand plan du circuit à l'échelle
+  (largeur de piste lue dans la ligne d'IA du jeu, trajectoires comparées, zoom), replay des
+  deux tours en temps réel sur le tour, un secteur ou une portion, avec l'écart en direct ;
   mini-secteurs, analyse des freinages.
 - **Setups** : publication, installation en un clic dans le bon dossier, comparaison.
 - **Championnat** : regroupe des événements, barème au choix.

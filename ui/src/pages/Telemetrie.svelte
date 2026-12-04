@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from 'svelte';
   import { app, backend, driverName, isMe } from '../lib/state.svelte.js';
   import { counts, whyNot } from '../lib/ranking.js';
   import { lapsOfEvent, eventStatus } from '../lib/events.js';
@@ -6,6 +7,7 @@
   import { deltaSeries, miniSectors, brakingZones, lapLength } from '../lib/telemetry.js';
   import TraceChart from '../components/TraceChart.svelte';
   import TrackMap from '../components/TrackMap.svelte';
+  import ReplayBar from '../components/ReplayBar.svelte';
   import PageHead from '../components/PageHead.svelte';
 
   // Événements ayant des tours avec télémétrie ; tours triés du plus rapide au plus lent.
@@ -49,6 +51,11 @@
   let err = $state(null);
   let cursor = $state(null);
   let range = $state(null);
+  let outline = $state(null);
+  let cars = $state(null);
+  let follow = $state(false);
+  let layers = $state({ sectors: true, lines: true });
+  let map = $state(null);
 
   $effect(() => {
     const la = lapA;
@@ -64,6 +71,15 @@
       })
       .catch((e) => (err = e.message))
       .finally(() => (loading = false));
+  });
+
+  // Plan du circuit (ligne d'IA du jeu installé sur ce PC).
+  const trackKey = $derived(lapA ? `${lapA.track}/${lapA.layout || ''}` : '');
+  $effect(() => {
+    if (!trackKey) return;
+    const la = untrack(() => lapA);
+    outline = null;
+    if (la && backend.trackOutline) backend.trackOutline(la).then((o) => (outline = o)).catch(() => (outline = null));
   });
 
   const delta = $derived(telA && telB ? deltaSeries(telA, telB) : null);
@@ -144,7 +160,47 @@
     </div>
   </div>
 
-  <div class="grid2">
+  <section class="card mapcard">
+    <header>
+      <h2>Circuit</h2>
+      <div class="legend">
+        <span><span class="swatch a"></span>{labelA}</span>
+        {#if lapB}<span><span class="swatch b"></span>{labelB}</span>{/if}
+      </div>
+      <div class="tools">
+        <div class="seg" role="group" aria-label="Calques">
+          <button class="sm" class:active={layers.lines} onclick={() => (layers = { ...layers, lines: !layers.lines })}>Trajectoires</button>
+          <button class="sm" class:active={layers.sectors} disabled={!lapB} onclick={() => (layers = { ...layers, sectors: !layers.sectors })}>Mini-secteurs</button>
+        </div>
+        <button class="sm" class:active={follow} onclick={() => (follow = !follow)} title="Pendant le replay, la vue suit les voitures">Suivre</button>
+        <div class="seg" role="group" aria-label="Zoom">
+          <button class="sm icon" onclick={() => map?.zoomBy(1 / 1.5)} title="Dézoomer" aria-label="Dézoomer">−</button>
+          <button class="sm icon" onclick={() => map?.zoomBy(1.5)} title="Zoomer" aria-label="Zoomer">+</button>
+          <button class="sm" onclick={() => map?.reset()} title="Recadrer (double-clic sur le plan)">Recadrer</button>
+        </div>
+      </div>
+    </header>
+    <div class="mapbox" title="Molette : zoom · glisser : déplacer · clic : zoomer sur le mini-secteur · double-clic : recadrer">
+      <TrackMap
+        bind:this={map}
+        a={telA}
+        b={telB}
+        {outline}
+        sectors={lapB ? minis : []}
+        {range}
+        bind:cursor
+        {cars}
+        {follow}
+        {layers}
+        onpick={(p) => zoomTo(p.d0, p.d1)}
+        {labelA}
+        {labelB}
+      />
+    </div>
+    <ReplayBar a={telA} b={telB} sectorsMs={lapA.sectors_ms} bind:range bind:cursor bind:cars {labelA} {labelB} />
+  </section>
+
+  <div class="grid2" class:solo={!(lapB && zones.length)}>
     <section class="card">
       <header>
         <h2>Traces</h2>
@@ -159,13 +215,8 @@
       </div>
     </section>
 
+    {#if lapB && zones.length}
     <div class="side">
-      <section class="card">
-        <header><h2>Plan</h2></header>
-        <div class="in"><TrackMap a={telA} sectors={lapB ? minis : []} bind:cursor onpick={(p) => zoomTo(p.d0, p.d1)} {labelA} {labelB} /></div>
-      </section>
-
-      {#if lapB && zones.length}
         <section class="card">
           <header><h2>Freinages</h2></header>
           <table class="zones">
@@ -187,8 +238,8 @@
             </tbody>
           </table>
         </section>
-      {/if}
     </div>
+    {/if}
   </div>
 {:else if loading}
   <p class="faint">Chargement…</p>
@@ -200,6 +251,13 @@
   .pick { display: inline-flex; align-items: center; }
   .pick .swatch { width: 4px; height: 34px; margin-right: 0; }
   .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
+  .grid2.solo { grid-template-columns: minmax(0, 1fr); }
+  .mapcard { overflow: hidden; }
+  .mapcard > header { flex-wrap: wrap; }
+  .mapcard .legend { margin-right: auto; margin-left: 8px; }
+  .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tools .icon { width: 30px; font-family: var(--mono); font-size: 15px; }
+  .mapbox { height: clamp(420px, 64vh, 760px); background: var(--panel-2); background-image: linear-gradient(var(--bg-grid) 1px, transparent 1px), linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px); background-size: 40px 40px; }
   .side { display: flex; flex-direction: column; gap: 16px; }
   .legend { display: flex; gap: 18px; font-size: 12px; color: var(--text-2); flex-wrap: wrap; align-items: center; }
   .legend .num { color: var(--text-3); }

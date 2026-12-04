@@ -122,3 +122,150 @@ export function ticks(lo, hi, count = 5) {
   for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
   return out;
 }
+
+/** Distance atteinte par le tour au temps t (ms depuis la ligne). */
+export function distAtTime(tel, t) {
+  const T = tel.t;
+  const n = T.length;
+  if (t <= T[0]) return tel.dist[0];
+  if (t >= T[n - 1]) return tel.dist[n - 1];
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (T[mid] <= t) lo = mid;
+    else hi = mid;
+  }
+  const k = T[hi] > T[lo] ? (t - T[lo]) / (T[hi] - T[lo]) : 0;
+  return tel.dist[lo] + (tel.dist[hi] - tel.dist[lo]) * k;
+}
+
+/** Bornes des secteurs officiels d'un tour, en distance, à partir de ses temps de secteur. */
+export function sectorBounds(tel, sectorsMs) {
+  if (!tel || !sectorsMs?.length) return [];
+  const L = lapLength(tel);
+  let acc = 0;
+  return sectorsMs.map((ms, i) => {
+    const from = distAtTime(tel, acc);
+    acc += ms;
+    const to = i === sectorsMs.length - 1 ? L : distAtTime(tel, acc);
+    return { i, from, to };
+  });
+}
+
+const DEFAULT_HALF_WIDTH = 6;
+
+/**
+ * Bande de piste échantillonnée le long du tour de référence : pour chaque point du tour,
+ * projection sur l'axe du circuit, puis bords gauche et droit à la largeur de la ligne d'IA.
+ * Sans plan du circuit, bande de largeur type centrée sur le tour (`estimated`).
+ */
+export function trackBand(outline, ref, step = 3) {
+  const L = lapLength(ref);
+  const ds = [];
+  for (let d = 0; d < L; d += step) ds.push(d);
+  ds.push(L);
+  const px = ds.map((d) => valueAt(ref, 'x', d));
+  const pz = ds.map((d) => valueAt(ref, 'z', d));
+
+  const usable = outline && outline.x?.length >= 10;
+  const cx = usable ? outline.x : px;
+  const cz = usable ? outline.z : pz;
+  const m = cx.length;
+  // Largeurs : valeurs inconnues remplacées par la médiane des valeurs connues.
+  const known = usable ? [...outline.left, ...outline.right].filter((v) => v > 0).sort((p, q) => p - q) : [];
+  const fallbackW = known.length ? known[known.length >> 1] : DEFAULT_HALF_WIDTH;
+  const wl = usable ? outline.left.map((v) => (v > 0 ? v : fallbackW)) : cx.map(() => DEFAULT_HALF_WIDTH);
+  const wr = usable ? outline.right.map((v) => (v > 0 ? v : fallbackW)) : cx.map(() => DEFAULT_HALF_WIDTH);
+  const closed = Math.hypot(cx[0] - cx[m - 1], cz[0] - cz[m - 1]) < 40;
+
+  // Normales gauches aux sommets (moyenne des deux segments voisins).
+  const nx = new Float64Array(m);
+  const nz = new Float64Array(m);
+  for (let j = 0; j < m; j++) {
+    const jp = j > 0 ? j - 1 : closed ? m - 2 : 0;
+    const jn = j < m - 1 ? j + 1 : closed ? 1 : m - 1;
+    const dx = cx[jn] - cx[jp];
+    const dz = cz[jn] - cz[jp];
+    const len = Math.hypot(dx, dz) || 1;
+    nx[j] = -dz / len;
+    nz[j] = dx / len;
+  }
+
+  // Projection d'un point sur le segment j → j+1 : paramètre et distance.
+  const proj = (x, z, j) => {
+    const j1 = j + 1 < m ? j + 1 : closed ? 0 : j;
+    const sx = cx[j1] - cx[j];
+    const sz = cz[j1] - cz[j];
+    const l2 = sx * sx + sz * sz;
+    const u = l2 ? Math.max(0, Math.min(1, ((x - cx[j]) * sx + (z - cz[j]) * sz) / l2)) : 0;
+    const qx = cx[j] + sx * u;
+    const qz = cz[j] + sz * u;
+    return { j, j1, u, qx, qz, e: Math.hypot(x - qx, z - qz) };
+  };
+  const global = (x, z) => {
+    let best = null;
+    for (let j = 0; j < m - (closed ? 0 : 1); j++) {
+      const p = proj(x, z, j);
+      if (!best || p.e < best.e) best = p;
+    }
+    return best;
+  };
+  const wrap = (j) => (closed ? ((j % m) + m) % m : Math.max(0, Math.min(m - 2, j)));
+
+  const out = { d: ds, lx: [], lz: [], rx: [], rz: [], cx: [], cz: [], off: [], lat: [], wl: [], wr: [], estimated: !usable };
+  let prev = null;
+  for (let i = 0; i < ds.length; i++) {
+    let best = null;
+    if (prev) {
+      for (let k = -15; k <= 40; k++) {
+        const p = proj(px[i], pz[i], wrap(prev.j + k));
+        if (!best || p.e < best.e) best = p;
+      }
+    }
+    if (!best || best.e > 30) best = global(px[i], pz[i]);
+    prev = best;
+    const { j, j1, u, qx, qz } = best;
+    let ex = nx[j] + (nx[j1] - nx[j]) * u;
+    let ez = nz[j] + (nz[j1] - nz[j]) * u;
+    const el = Math.hypot(ex, ez) || 1;
+    ex /= el;
+    ez /= el;
+    out.cx.push(qx);
+    out.cz.push(qz);
+    out.wl.push(wl[j] + (wl[j1] - wl[j]) * u);
+    out.wr.push(wr[j] + (wr[j1] - wr[j]) * u);
+    out.off.push({ ex, ez });
+    // Écart latéral signé du tour de référence (> 0 : côté de la normale).
+    out.lat.push((px[i] - qx) * ex + (pz[i] - qz) * ez);
+  }
+
+  // Sens des largeurs : la ligne d'IA donne gauche/droite dans le sens de marche, dont
+  // l'orientation à l'écran dépend du repère. On garde celui où le tour reste dans la piste.
+  let inside = 0;
+  let swapped = 0;
+  for (let i = 0; i < ds.length; i++) {
+    const s = out.lat[i];
+    if (s <= out.wl[i] + 0.5 && -s <= out.wr[i] + 0.5) inside++;
+    if (s <= out.wr[i] + 0.5 && -s <= out.wl[i] + 0.5) swapped++;
+  }
+  const swap = swapped > inside;
+  for (let i = 0; i < ds.length; i++) {
+    const { ex, ez } = out.off[i];
+    const a = swap ? out.wr[i] : out.wl[i];
+    const b = swap ? out.wl[i] : out.wr[i];
+    out.lx.push(out.cx[i] + ex * a);
+    out.lz.push(out.cz[i] + ez * a);
+    out.rx.push(out.cx[i] - ex * b);
+    out.rz.push(out.cz[i] - ez * b);
+  }
+  delete out.off;
+  return out;
+}
+
+/** Index du point de la bande le plus proche de la distance d. */
+export function bandIndex(band, d) {
+  const n = band.d.length;
+  const step = band.d[1] - band.d[0] || 1;
+  return Math.max(0, Math.min(n - 1, Math.round(d / step)));
+}

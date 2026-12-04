@@ -25,6 +25,18 @@ async function localTelemetry(id) {
   }
 }
 
+const outlineCache = new Map();
+
+/** Axe et largeur du circuit, lus dans le dossier d'Assetto Corsa de ce PC (null si absent). */
+async function localOutline(lap) {
+  if (!isTauri || !lap?.track) return null;
+  const key = `${lap.track}/${lap.layout || ''}`;
+  if (!outlineCache.has(key)) {
+    outlineCache.set(key, call('track_outline', { track: lap.track, layout: lap.layout || '' }).catch(() => null));
+  }
+  return outlineCache.get(key);
+}
+
 /** Colonnes envoyées pour un tour (le fichier local contient aussi des champs internes). */
 function lapRow(l, telemetryPath) {
   return {
@@ -128,6 +140,8 @@ function supabaseBackend() {
       if (t) telemetryCache.set(lap.id, t);
       return t;
     },
+
+    trackOutline: localOutline,
 
     /** Envoie un tour de la file locale (télémétrie d'abord, puis la ligne). */
     async uploadLap(stored, gz) {
@@ -273,6 +287,71 @@ export const DEMO_CONTENT = {
   weathers: ['1_heavy_fog', '2_light_fog', '3_clear', '4_mid_clear', '5_light_clouds', '6_mid_clouds', '7_heavy_clouds'],
 };
 
+/**
+ * Le simulateur roule sur l'axe du circuit : pour la démonstration, chaque pilote reçoit sa
+ * propre trajectoire (corde plus ou moins serrée, point de corde plus ou moins tardif) et le
+ * circuit une largeur de piste.
+ */
+function demoLines(demo, me) {
+  const any = Object.values(demo.telemetry)[0];
+  const half = 7;
+  const outline = any
+    ? { x: any.x.filter((_, i) => i % 2 === 0), z: any.z.filter((_, i) => i % 2 === 0) }
+    : null;
+  if (outline) {
+    outline.left = outline.x.map(() => half);
+    outline.right = outline.x.map(() => half);
+  }
+  const owner = Object.fromEntries(demo.laps.map((l) => [l.id, l.driver_id]));
+  const telemetry = {};
+  for (const [id, t] of Object.entries(demo.telemetry)) {
+    const mine = owner[id] === me;
+    const seed = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 1000 / 1000;
+    telemetry[id] = racingLine(t, mine ? 5.4 : 4.6, mine ? 4 : 14, 0.35 + seed * 0.4);
+  }
+  return { telemetry, outline };
+}
+
+function racingLine(t, amp, lagM, wobble) {
+  const n = t.x.length;
+  const step = t.step_m || 2;
+  const head = t.x.map((_, i) => {
+    const j = Math.min(n - 1, i + 1);
+    const k = Math.max(0, i - 1);
+    return Math.atan2(t.z[j] - t.z[k], t.x[j] - t.x[k]);
+  });
+  const curv = head.map((_, i) => {
+    let dh = head[Math.min(n - 1, i + 1)] - head[Math.max(0, i - 1)];
+    dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    return dh / (2 * step);
+  });
+  const smooth = (arr, w) => arr.map((_, i) => {
+    let s = 0;
+    let c = 0;
+    for (let k = -w; k <= w; k++) {
+      const j = i + k;
+      if (j >= 0 && j < n) {
+        s += arr[j];
+        c++;
+      }
+    }
+    return s / c;
+  });
+  const near = smooth(curv, Math.round(25 / step));
+  const wide = smooth(curv, Math.round(90 / step));
+  const lag = Math.round(lagM / step);
+  const x = [];
+  const z = [];
+  for (let i = 0; i < n; i++) {
+    const j = Math.max(0, i - lag);
+    // Corde à l'intérieur, entrée et sortie vers l'extérieur.
+    const off = Math.max(-6.3, Math.min(6.3, amp * Math.tanh(near[j] * 90) - amp * 0.55 * Math.tanh(wide[j] * 60) + wobble * Math.sin(i * step / 140)));
+    x.push(+(t.x[i] - Math.sin(head[i]) * off).toFixed(1));
+    z.push(+(t.z[i] + Math.cos(head[i]) * off).toFixed(1));
+  }
+  return { ...t, x, z };
+}
+
 function demoBackend() {
   let data = null;
   const listeners = new Set();
@@ -332,7 +411,7 @@ function demoBackend() {
         { id: 'e3', championship_id: champ.id, name: 'Prototypes · Brands Hatch', notes: 'Voiture mod : à installer avant l’ouverture.', created_by: ami, track: DEMO_TRACKS.brands, cars: [DEMO_CARS.lmp], starts_at: new Date(now + 4 * 86400e3).toISOString(), ends_at: new Date(now + 6 * 86400e3).toISOString(), conditions: cond({ time: '12:00', weather: '6_mid_clouds', ambient: 16, road: 21, fuel_rate: 1, tyre_wear: 1 }) },
       ],
       championships: [champ],
-      telemetry: demo.telemetry,
+      ...demoLines(demo, me),
     };
     return data;
   }
@@ -378,6 +457,10 @@ function demoBackend() {
     async telemetry(lap) {
       const d = await load();
       return d.telemetry[lap.id] || (await localTelemetry(lap.id));
+    },
+    async trackOutline(lap) {
+      const d = await load();
+      return lap.track === 'q3_demo' ? d.outline : localOutline(lap);
     },
     async uploadLap() {},
     async publishSetup(s) {
